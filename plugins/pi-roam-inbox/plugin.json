@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.inbox",
+	"version": "0.1.0",
+	"title": "Inbox",
+	"description": "What happens outside Pi Roam (GitHub, mail, chats, workers), collected as CloudEvents from mgrd.",
+	"icon": "task_alt",
+	"requires": ["pi.coding"]
+}

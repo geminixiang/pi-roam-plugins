@@ -9,6 +9,7 @@
 - After an edit of a `package.json`: `npm install --ignore-scripts`, apply, then restart Pi. Say so to the person.
 - Never change a released contract or stored schema in place. Give it a new version with `evolve` or `evolveTable`. `contract-stability.test.ts` and `store.test.ts` hold the released ones.
 - Before asking anyone to apply: on a temporary Pi (`pi-roam start --dir /tmp/...`), start with the released version and an agent in use, update in place, then send a message without a restart. Starting with the new version proves nothing.
+- Stop a temporary Pi before deleting its folder: a deleted one keeps running and keeps taking events. Give it its own `PI_CODING_AGENT_DIR` and mgrd, so it never reads the person's.
 
 ## Changing a page
 
