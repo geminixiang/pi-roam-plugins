@@ -34,18 +34,13 @@ Claude Code and Codex need `npm`: adding them fetches a small adapter for each (
 
 See [Develop](../../README.md#develop) for setup.
 
-| File                                    | What it holds                                     |
-| --------------------------------------- | ------------------------------------------------- |
-| `contract.ts`                           | What a session is                                 |
-| `programs.ts`                           | Finds each agent's program and adapter            |
-| `agent-run.ts`                          | One agent at work, over the Agent Client Protocol |
-| `agent-*.ts`, `respond.ts`, `bridge.ts` | The agents as models of Pi's chat                 |
-| `step-card.tsx`, `permission-form.tsx`  | A step and a question in Pi's chat                |
-| `runs.ts`                               | All agents at work, independent of any page       |
-| `store.ts`, `server.ts`                 | What is kept, and who may do what                 |
-| `session-*.tsx`, `option-pickers.tsx`   | The page                                          |
-| `rows.tsx`, `groups.ts`                 | The transcript's rows                             |
-| `figures.tsx`, `usage.ts`               | The figures below the message field               |
-| `worker.ts`                             | Pi's tools                                        |
+| Path                                                            | What it holds                                                                   |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `plugin.ts`, `contract.ts`, `server.ts`, `worker.ts`, `web.tsx` | Pi Roam plugin entrypoints                                                      |
+| `acp/`                                                          | ACP client, process pipe, CLI/adapter lookup, types                             |
+| `provider/`                                                     | Native Pi chat provider (`server`, `worker`, `store`, `stream-response`, `ui/`) |
+| `ui/`                                                           | Shared UI (`file-change`)                                                       |
+| `i18n/`                                                         | Translations (`en`, `zh-Hant`)                                                  |
+| `legacy/`                                                       | Pre-0.3 standalone sessions and their UI                                        |
 
-`npm test` runs against a stand-in agent, so it needs no login. `test/server.test.ts` needs the packages of an installed Pi Roam: with the ones from npm, the test server can't build plugins that use a built-in plugin's contract.
+`npm test` runs against a stand-in agent, so it needs no login. `test/legacy/server.test.ts` needs the packages of an installed Pi Roam: with the ones from npm, the test server can't build plugins that use a built-in plugin's contract.

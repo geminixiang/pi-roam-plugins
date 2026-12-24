@@ -1,20 +1,19 @@
-// The page: the kind's view and make form, and its sessions in the coding app's rail with a mark while one works.
 import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
-import { CodingAgentKind, PermissionRequest, STEP_TOOL } from "./agent-contract.ts";
-import { AGENT_SETTINGS_READ, AgentMake, AgentSettings } from "./agent-pages.tsx";
-import { type AcpSessionId, AcpSessionKind, SessionView } from "./contract.ts";
-import { messages } from "./messages.ts";
-import { ChatMode } from "./mode-picker.tsx";
-import { PermissionForm } from "./permission-form.tsx";
-import { SessionMake } from "./session-make.tsx";
-import { SESSION_READ, SessionScreen } from "./session-view.tsx";
+import { messages } from "./i18n/messages.ts";
+import { type AcpSessionId, AcpSessionKind, SessionView } from "./legacy/contract.ts";
+import { SessionMake } from "./legacy/ui/session-make.tsx";
+import { SESSION_READ, SessionScreen } from "./legacy/ui/session-view.tsx";
 import { acpPlugin } from "./plugin.ts";
-import { StartAgents } from "./start-agents.tsx";
-import { stepCard } from "./step-card.tsx";
+import { CodingAgentKind, PermissionRequest, STEP_TOOL } from "./provider/contract.ts";
+import { AGENT_SETTINGS_READ, AgentMake, AgentSettings } from "./provider/ui/agent-settings.tsx";
+import { ChatMode } from "./provider/ui/mode-picker.tsx";
+import { PermissionForm } from "./provider/ui/permission-form.tsx";
+import { StartAgents } from "./provider/ui/start-agents.tsx";
+import { stepCard } from "./provider/ui/step-card.tsx";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, AcpSessionKind, {
@@ -50,7 +49,6 @@ export default defineFacet((_host, self) => {
 const LIVE = ["live"] as const;
 
 function Mark({ row }: { readonly row: RailRow }) {
-	// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- a row of this kind, by its registration.
 	return row.kind === "thing" ? <WorkMark thing={row.thing as AcpSessionId} workspace={row.workspace} /> : null;
 }
 

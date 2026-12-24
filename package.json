@@ -15,6 +15,7 @@
 	"scripts": {
 		"format": "oxfmt .",
 		"lint": "oxlint --type-aware --deny-warnings .",
+		"test": "npm test --workspaces --if-present",
 		"check": "npm run check --workspaces && npm run lint && oxfmt --check ."
 	},
 	"devDependencies": {

@@ -20,7 +20,8 @@
 			}
 		],
 		"typescript/consistent-type-imports": "error",
-		"typescript/consistent-return": "off"
+		"typescript/consistent-return": "off",
+		"typescript/no-unsafe-type-assertion": "off"
 	},
 	"overrides": [
 		{

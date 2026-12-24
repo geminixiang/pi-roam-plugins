@@ -30,12 +30,13 @@ To get the stock look back, turn Mochi off on the Plugins page.
 
 See [Develop](../../README.md#develop) for setup.
 
-| File                    | What it holds                        |
-| ----------------------- | ------------------------------------ |
-| `tokens.css`            | Colours and corner sizes             |
-| `frame.css`             | Lines, tabs, cards, sidebar, phone   |
-| `touch.css`, `press.ts` | Press feedback and touch target size |
-| `web.tsx`               | Loads the styles, draws the account  |
+| Path                            | What it holds                        |
+| ------------------------------- | ------------------------------------ |
+| `styles/tokens.css`             | Colours and corner sizes             |
+| `styles/frame.css`              | Lines, tabs, cards, sidebar, phone   |
+| `styles/touch.css`              | Press feedback and touch target size |
+| `interaction/press-feedback.ts` | Touch press state tracking           |
+| `web.tsx`                       | Loads the styles, draws the account  |
 
 Before changing the styles:
 

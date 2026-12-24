@@ -1,0 +1,68 @@
+.detail,
+.change pre {
+	max-block-size: 20rem;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small);
+	overflow: auto;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.change {
+	margin: 0 0 var(--semantic-dimension-space-gap-small);
+}
+
+.change figcaption {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	overflow-wrap: anywhere;
+}
+
+.change :is(del, ins) {
+	display: block;
+	text-decoration: none;
+}
+
+.change del {
+	color: var(--semantic-color-text-negative);
+}
+
+.change ins {
+	color: var(--semantic-color-text-positive);
+}
+
+.change del::before {
+	content: "- ";
+}
+
+.change ins::before {
+	content: "+ ";
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.answers > button {
+	max-inline-size: 100%;
+}
+
+@media (pointer: coarse) {
+	.answers > button {
+		min-block-size: 2.75rem;
+	}
+}
+
+.permission,
+.stepDetail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	-webkit-user-select: text;
+	user-select: text;
+}

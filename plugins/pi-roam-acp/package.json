@@ -20,8 +20,8 @@
 	},
 	"scripts": {
 		"check": "tsc -p . && pi-roam plugin check .",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/agent-run.test.ts test/differing.test.ts test/groups.test.ts test/store.test.ts test/respond.test.ts",
-		"test:server": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/server.test.ts"
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/acp/*.test.ts test/provider/*.test.ts test/legacy/agent-run.test.ts test/legacy/transcript-groups.test.ts test/legacy/store.test.ts",
+		"test:server": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/legacy/server.test.ts"
 	},
 	"dependencies": {
 		"@agentclientprotocol/sdk": "2.15.0",
