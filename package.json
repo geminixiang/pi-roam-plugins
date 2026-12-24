@@ -16,7 +16,7 @@
 		"format": "oxfmt .",
 		"lint": "oxlint --type-aware --deny-warnings .",
 		"test": "npm test --workspaces --if-present",
-		"check": "npm run check --workspaces && npm run lint && oxfmt --check ."
+		"check": "npm run check --workspaces && npm run lint && oxfmt --check . && node scripts/check-update-safety.mjs"
 	},
 	"devDependencies": {
 		"@types/node": "22.19.19",

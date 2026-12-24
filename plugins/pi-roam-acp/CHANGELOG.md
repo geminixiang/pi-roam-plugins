@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.2]
+
+- Stopping an agent while it starts really stops it.
+- Adding an agent that doesn't answer gives up after 30 seconds.
+- What an agent cost isn't counted twice after it reconnects.
+- An answer to a permission that fails says why.
+- An update keeps the agents of a running Pi.
+
 ## [0.4.1]
 
 - The mode stands after the model and the thinking level, in their look.

@@ -1,0 +1,11 @@
+# Working on these plugins
+
+- No comments in code. Say it with names, files and folders.
+- `npm run check` and `npm test` must pass before a commit. A pre-push hook runs both.
+
+## Updating without breaking a running Pi
+
+- A plugin's version lives in `plugin.json` only. Pi compares every byte of `package.json`: any edit shows "plugins changed" until someone installs and restarts.
+- After an edit of a `package.json`: `npm install --ignore-scripts`, apply, then restart Pi. Say so to the person.
+- Never change a released contract or stored schema in place. Give it a new version with `evolve` or `evolveTable`. `contract-stability.test.ts` and `store.test.ts` hold the released ones.
+- Before asking anyone to apply: on a temporary Pi (`pi-roam start --dir /tmp/...`), start with the released version and an agent in use, update in place, then send a message without a restart. Starting with the new version proves nothing.

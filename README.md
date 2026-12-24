@@ -28,8 +28,10 @@ Needs Node 26.15.1 or newer.
 
 ```sh
 npm install --ignore-scripts
+git config core.hooksPath .githooks
 npm run format
 npm run check
+npm test
 pi-roam plugin install "$PWD"
 ```
 

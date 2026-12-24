@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1]
+
+- Lighter secondary text and code comments in dark.
+- Presses no longer get stuck with a second finger.
+
 ## [0.1.0]
 
 - Rex's colours (Merino Light, Ink Meridian) and rounder corners, by the brand's tokens.

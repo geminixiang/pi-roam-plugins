@@ -1,6 +1,5 @@
 {
 	"name": "@geminixiang/pi-roam-mochi",
-	"version": "0.1.0",
 	"description": "A theme for Pi Roam, soft and round: Rex's colours in light and dark, no dividing lines, panes as cards in a frame, and controls sized for a finger.",
 	"keywords": [
 		"pi",
@@ -16,7 +15,7 @@
 	},
 	"type": "module",
 	"scripts": {
-		"check": "tsc -p . && pi-roam plugin check ."
+		"check": "tsc -p . && node ../../scripts/check-plugin.mjs"
 	},
 	"devDependencies": {
 		"@earendil-works/pi-roam": "1.11.0"
