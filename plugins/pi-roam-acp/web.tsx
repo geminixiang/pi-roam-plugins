@@ -8,6 +8,7 @@ import { CodingAgentKind, PermissionRequest, STEP_TOOL } from "./agent-contract.
 import { AGENT_SETTINGS_READ, AgentMake, AgentSettings } from "./agent-pages.tsx";
 import { type AcpSessionId, AcpSessionKind, SessionView } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { ChatMode } from "./mode-picker.tsx";
 import { PermissionForm } from "./permission-form.tsx";
 import { SessionMake } from "./session-make.tsx";
 import { SESSION_READ, SessionScreen } from "./session-view.tsx";
@@ -39,6 +40,7 @@ export default defineFacet((_host, self) => {
 		settings: { component: AgentSettings, read: AGENT_SETTINGS_READ },
 	});
 	composerPart(self, { slot: "below", part: acpPlugin.id("agents"), component: StartAgents });
+	composerPart(self, { slot: "footer", part: acpPlugin.id("mode"), component: ChatMode });
 	toolCard(self, STEP_TOOL, stepCard);
 	requestForm(self, PermissionRequest, PermissionForm);
 	self.contribute(CodingRailRows, [{ kind: AcpSessionKind.name, mark: Mark }]);

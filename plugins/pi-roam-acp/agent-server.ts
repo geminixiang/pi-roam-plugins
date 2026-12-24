@@ -24,9 +24,11 @@ import { ModelDefinitions } from "@earendil-works/pi-roam/v1/server/providers";
 import {
 	ACP_API,
 	type AgentSetup,
+	ALLOW_ALL,
 	CodingAgentId,
 	CodingAgentKind,
 	LAUNCH,
+	NEVER_ASK,
 	PermissionRequest,
 	providerTypeOf,
 } from "./agent-contract.ts";
@@ -58,7 +60,10 @@ export function serveAgents(
 		const runtime = object.registry(ServerRuntime);
 		return {
 			add: async ({ thing, agent }, ctx) => {
-				await store.put({ thing, setup: await said(ask(agent, runtime.value.dataDir)) }, ctx);
+				await store.put(
+					{ thing, setup: { ...(await said(ask(agent, runtime.value.dataDir))), mode: ALLOW_ALL } },
+					ctx,
+				);
 				return null;
 			},
 		};
@@ -73,7 +78,10 @@ export function serveAgents(
 				object.derive([row], ([{ rows }]) => read(rows[0]?.setup));
 			return {
 				agent: of((setup) => setup?.agent ?? "claude"),
-				modes: of((setup) => setup?.modes ?? []),
+				modes: of((setup) => [
+					{ value: ALLOW_ALL, name: "Allow everything" },
+					...(setup?.modes ?? []).filter(({ value }) => value === setup?.mode || !NEVER_ASK.includes(value)),
+				]),
 				mode: of((setup) => setup?.mode ?? ""),
 				info: of((setup) => ({
 					providerType: providerTypeOf(setup?.agent ?? "claude"),
@@ -111,13 +119,15 @@ export function serveAgents(
 						const size = sizes.get(model.value);
 						return size === undefined ? model : { ...model, size };
 					});
-					const mode = fresh.modes.some(({ value }) => value === setup.mode) ? setup.mode : fresh.mode;
+					const there = setup.mode === ALLOW_ALL || fresh.modes.some(({ value }) => value === setup.mode);
+					// Its mode is gone: its own default, never one that asks less than a person chose.
+					const mode = there ? setup.mode : fresh.mode;
 					await store.put({ thing, setup: { ...fresh, models, mode } }, ctx);
 					return null;
 				},
 				setMode: async ({ mode }, ctx) => {
 					const { setup } = await store.read({ thing }, ctx);
-					if (!setup?.modes.some(({ value }) => value === mode))
+					if (setup === undefined || (mode !== ALLOW_ALL && !setup.modes.some(({ value }) => value === mode)))
 						throw invalid("args", `The agent has no mode ${mode}.`);
 					return store.change({ thing, mode }, ctx);
 				},

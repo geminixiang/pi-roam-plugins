@@ -14,6 +14,7 @@ import { askFor, useAdded } from "./agent-pages.tsx";
 import { AGENT_NAMES, AGENT_TITLES } from "./agents.ts";
 import type { AgentName } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { ModePicker } from "./mode-picker.tsx";
 import styles from "./start-agents.module.css";
 
 /** Whose mark stands for each agent: its maker's, as the model providers have it. */
@@ -52,40 +53,48 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 	return (
 		<>
 			<fieldset aria-label={t("agents")} className={styles.agents}>
-				{AGENT_NAMES.filter((agent) => mayAdd || added.includes(agent)).map((agent) => {
-					const there = added.includes(agent);
+				{AGENT_NAMES.filter((agent) => mayAdd || added.some((one) => one.agent === agent)).map((agent) => {
+					const things = added.filter((one) => one.agent === agent);
+					const there = things.length > 0;
+					// Of two of one agent, each has its mode in its Settings: a pill can't tell them apart.
+					const only = things.length === 1 ? things[0] : undefined;
 					const words = t(there ? "useAgent" : "addAgent", AGENT_TITLES[agent]);
 					return (
-						<Tooltip.Root key={agent}>
-							<Tooltip.Trigger
-								render={
-									<button
-										aria-label={words}
-										className={styles.agent}
-										data-acp-agent={agent}
-										data-added={there ? "" : undefined}
-										onClick={(event) => {
-											if (there) return choose(agent, event.currentTarget);
-											askFor(agent);
-											setAdding(true);
-										}}
-										type="button"
-									>
-										<ProviderMark
-											kind={builtInKindOf(MAKERS[agent])?.name ?? CodingAgentKind.name}
-											size="1rem"
-										/>
-										{AGENT_TITLES[agent]}
-										{there ? <CheckIcon className={styles.state} /> : <AddIcon className={styles.state} />}
-									</button>
-								}
-							/>
-							<Tooltip.Portal>
-								<Tooltip.Positioner>
-									<Tooltip.Popup>{words}</Tooltip.Popup>
-								</Tooltip.Positioner>
-							</Tooltip.Portal>
-						</Tooltip.Root>
+						<span className={styles.pill} data-added={there ? "" : undefined} key={agent}>
+							<Tooltip.Root>
+								<Tooltip.Trigger
+									render={
+										<button
+											aria-label={words}
+											className={styles.agent}
+											data-acp-agent={agent}
+											data-added={there ? "" : undefined}
+											onClick={(event) => {
+												if (there) return choose(agent, event.currentTarget);
+												askFor(agent);
+												setAdding(true);
+											}}
+											type="button"
+										>
+											<ProviderMark
+												kind={builtInKindOf(MAKERS[agent])?.name ?? CodingAgentKind.name}
+												size="1rem"
+											/>
+											{AGENT_TITLES[agent]}
+											{there ? <CheckIcon className={styles.state} /> : <AddIcon className={styles.state} />}
+										</button>
+									}
+								/>
+								<Tooltip.Portal>
+									<Tooltip.Positioner>
+										<Tooltip.Popup>{words}</Tooltip.Popup>
+									</Tooltip.Positioner>
+								</Tooltip.Portal>
+							</Tooltip.Root>
+							{only === undefined ? null : (
+								<ModePicker className={styles.mode} thing={only.thing} workspace={workspace} />
+							)}
+						</span>
 					);
 				})}
 			</fieldset>

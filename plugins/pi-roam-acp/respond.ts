@@ -9,7 +9,7 @@ import {
 	type Model,
 	type Api,
 } from "@earendil-works/pi-roam/v1/worker";
-import { STEP_TOOL, type StepArgs } from "./agent-contract.ts";
+import { ALLOW_ALL, STEP_TOOL, type StepArgs } from "./agent-contract.ts";
 import type { AgentChat, Choice, Step, TurnEvent } from "./bridge.ts";
 
 export type Turn = {
@@ -135,6 +135,7 @@ const idOf = ({ name, chat }: Turn) => `${name}/${chat.session}`;
 /** Gives the agent what was said since it last heard; a turn under way gets it when it is over. */
 async function hand(turn: Turn): Promise<void> {
 	const { chat, choice, messages, plain } = turn;
+	chat.allowAll = choice.mode === ALLOW_ALL && plain !== true;
 	const goesOn = chat.working && plain !== true && isAnswered(messages);
 	if (chat.working && !goesOn) await chat.stop();
 	if (!goesOn) {

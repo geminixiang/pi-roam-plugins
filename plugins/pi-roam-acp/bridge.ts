@@ -17,6 +17,7 @@ import {
 	type ToolCallUpdate,
 	type Usage as TurnUsage,
 } from "@agentclientprotocol/sdk/unstable";
+import { ALLOW_ALL, NEVER_ASK } from "./agent-contract.ts";
 import { changesOf, detailOf, optionsOf, textOf, toolOf, wordsOf } from "./agent-run.ts";
 import type { FileChange, Option, ToolKind } from "./contract.ts";
 
@@ -124,6 +125,8 @@ export class AgentChat {
 	/** What was said while a turn went on: the agent gets it when that turn is over. */
 	waiting: ContentBlock[] = [];
 	session = "";
+	/** Answers yes to whatever the agent asks: an agent may have no mode of its own that never does. */
+	allowAll = false;
 
 	constructor(at: {
 		readonly open: () => Promise<Pipe>;
@@ -153,7 +156,10 @@ export class AgentChat {
 		// The model first: what an agent offers beside it may depend on it.
 		await this.#set("model", model);
 		if (effort !== undefined) await this.#set("effort", effort);
-		if (mode !== "") await this.#set("mode", mode);
+		if (mode === ALLOW_ALL) {
+			const own = optionOf(this.#options, "mode")?.choices.find(({ value }) => NEVER_ASK.includes(value));
+			if (own !== undefined) await this.#set("mode", own.value);
+		} else if (mode !== "") await this.#set("mode", mode);
 	}
 
 	/** Hands the agent a message; its turn goes on by itself and tells `next`. */
@@ -364,6 +370,12 @@ export class AgentChat {
 	#ask({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
 		if (this.#turn === undefined) return Promise.resolve({ outcome: { outcome: "cancelled" } });
 		const step = this.#step(toolCall);
+		if (this.allowAll) {
+			// Once, where the agent tells apart: nothing it keeps for later.
+			const yes =
+				options.find(({ kind }) => kind === "allow_once") ?? options.find(({ kind }) => kind.startsWith("allow"));
+			if (yes !== undefined) return Promise.resolve({ outcome: { outcome: "selected", optionId: yes.optionId } });
+		}
 		return new Promise((resolve) => {
 			step.asks = {
 				title: step.title,

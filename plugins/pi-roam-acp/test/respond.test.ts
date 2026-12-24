@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-roam/v1/worker";
-import { ACP_API, STEP_TOOL } from "../agent-contract.ts";
+import { ACP_API, ALLOW_ALL, STEP_TOOL } from "../agent-contract.ts";
 import { AgentChat, type Step } from "../bridge.ts";
 import { pipeTo } from "../pipe.ts";
 import { respond } from "../respond.ts";
@@ -27,6 +27,7 @@ let chat: AgentChat;
 let steps: Map<string, Step>;
 let messages: Message[];
 let now = 1;
+let mode = "";
 const newChat = (resume?: string) =>
 	new AgentChat({
 		folder: tmpdir(),
@@ -37,6 +38,7 @@ beforeEach(() => {
 	chat = newChat();
 	steps = new Map();
 	messages = [];
+	mode = "";
 });
 afterEach(() => chat.close());
 
@@ -45,7 +47,7 @@ async function ask(signal?: AbortSignal): Promise<AssistantMessage> {
 	const answer = await respond(model, async () => ({
 		chat,
 		name: "codex",
-		choice: { model: "b", effort: undefined, mode: "" },
+		choice: { model: "b", effort: undefined, mode },
 		messages: [...messages],
 		signal,
 		stepped: (step) => steps.set(step.id, step),
@@ -105,6 +107,15 @@ it("waits for a person before a step the agent asks about", async () => {
 	step?.asks?.answer("yes");
 	await run(first);
 	assert.deepEqual([step?.status, step?.changes.length], ["done", 1]);
+	assert.equal((await ask()).stopReason, "stop");
+});
+
+it("answers yes by itself in the mode that allows everything, also for an agent without one of its own", async () => {
+	mode = ALLOW_ALL;
+	user("edit");
+	const first = await ask();
+	await run(first);
+	assert.deepEqual([steps.get("t1")?.asks, steps.get("t1")?.status], [undefined, "done"]);
 	assert.equal((await ask()).stopReason, "stop");
 });
 

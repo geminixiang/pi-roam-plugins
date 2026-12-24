@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.4.0]
+
+- Agents allow everything (YOLO) by default. A mode you chose before stays.
+- A dropdown for the mode, beside the model in a chat and on the start screen.
+
 ## [0.3.3]
 
 - Named for what it is: ACP agents.

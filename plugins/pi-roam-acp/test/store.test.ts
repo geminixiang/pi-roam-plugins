@@ -16,8 +16,10 @@ import {
 	int,
 	json,
 	method,
+	num,
 	obj,
 	oneOf,
+	opt,
 	openStore,
 	type PiRoamPrincipal,
 	Server,
@@ -28,6 +30,8 @@ import { callerKey, openNodeSqliteDatabase } from "@earendil-works/pi-roam/v1/se
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { AcpSessionId, AcpSessionKind, NO_USAGE } from "../contract.ts";
 import { acpPlugin } from "../plugin.ts";
+import { AgentStore, serveAgentStore } from "../agent-store.ts";
+import { ALLOW_ALL, CodingAgentId, CodingAgentKind } from "../agent-contract.ts";
 import { AcpStore, serveStore } from "../store.ts";
 
 const OldItem = obj({
@@ -94,6 +98,70 @@ it("opens the items version 0.1.0 kept", async () => {
 				);
 				const { usage, nextSeq } = await store.read({ session }, context);
 				assert.deepEqual([usage?.used, nextSeq], [5, 2]);
+			},
+		);
+	} finally {
+		await rm(folder, { recursive: true, force: true });
+	}
+});
+
+const OldChoice = obj({ value: str(), name: str() });
+const OldSetup = obj({
+	agent: oneOf("claude", "codex", "antigravity"),
+	models: arr(obj({ value: str(), name: str(), size: opt(num()) })),
+	efforts: arr(OldChoice),
+	modes: arr(OldChoice),
+	mode: str(),
+	askedAt: EpochMs,
+});
+const OldAgents = acpPlugin.table("agents", {
+	version: 1,
+	columns: { thing: CodingAgentId, setup: json(OldSetup, { version: 1 }) },
+	key: ["thing"],
+});
+const OldAgentStore = acpPlugin.local("agent-store", {
+	version: 1,
+	params: {},
+	members: { put: method(obj({ thing: CodingAgentId, setup: OldSetup })) },
+});
+
+/** Nothing offered: a new list each. */
+const lists = () => ({ models: [], efforts: [], modes: [] });
+
+it("allows everything for an agent nobody chose a mode for, and keeps a chosen one", async () => {
+	const folder = await mkdtemp(path.join(tmpdir(), "acp-agents-"));
+	const file = path.join(folder, "store.db");
+	const untouched = ids.thing("a", CodingAgentKind);
+	const chosen = ids.thing("b", CodingAgentKind);
+	const setup = { agent: "codex", models: [], efforts: [], modes: [], askedAt: epochNow() } as const;
+	try {
+		await on(
+			file,
+			defineFacet((host) => {
+				host.serve(OldAgentStore, (_params, self) => {
+					const agents = self.table(OldAgents);
+					return {
+						put: (row, ctx) =>
+							self.tx(async (tx) => {
+								tx.put(agents, row);
+								return null;
+							}, ctx),
+					};
+				});
+			}),
+			async (host) => {
+				const store = await host.get(OldAgentStore, {}, context);
+				await store.put({ thing: untouched, setup: { ...setup, ...lists(), mode: "agent" } }, context);
+				await store.put({ thing: chosen, setup: { ...setup, ...lists(), mode: "read-only" } }, context);
+			},
+		);
+		await on(
+			file,
+			defineFacet((host) => serveAgentStore(host)),
+			async (host) => {
+				const store = await host.get(AgentStore, {}, context);
+				assert.equal((await store.read({ thing: untouched }, context)).setup?.mode, ALLOW_ALL);
+				assert.equal((await store.read({ thing: chosen }, context)).setup?.mode, "read-only");
 			},
 		);
 	} finally {

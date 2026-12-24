@@ -15,14 +15,16 @@ Claude Code and Codex need `npm`: adding them fetches a small adapter for each (
 
 - Uses Pi's own chat: the same messages, steps, attachments, context, cache and cost.
 - Uses the programs and logins you already have. It never reads or stores a login.
-- Asks you in the chat, and in the Inbox, before the agent edits or runs something, as the agent's mode decides.
+- Lets the agent do everything without asking, unless you pick another mode. The mode is a dropdown beside the model, and on the start screen.
+- In a mode that asks, it asks you in the chat and in the Inbox.
 - Lets you change agents in the middle of a chat. The new one is told what was said before.
 - Goes on with the agent's own session after a restart.
 
 ## Good to know
 
 - The agent works with its own tools and rules. Pi's tools, skills and instructions don't apply to it.
-- Set how much an agent asks in its Settings (**Mode**). Codex and Claude Code may start in a mode that edits without asking.
+- **Allow everything (YOLO)** is the default: the agent edits files and runs commands on this machine without asking. Pick another mode for work you want to check first.
+- A mode belongs to the agent and counts in every chat with it, from your next message on.
 - Agents run with your rights on this machine. Only people who may use **This device** can add one.
 - Codex and Antigravity report no cost, so Pi shows $0.00 for them.
 - What you send while an agent works reaches it when its turn is over.

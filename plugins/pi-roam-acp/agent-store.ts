@@ -1,6 +1,7 @@
 // What each coding agent in the model picker offered last and how it works here, on the server.
 import {
 	eq,
+	evolveTable,
 	type FacetHost,
 	json,
 	method,
@@ -15,7 +16,8 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { type ModelInfo, type ModelId } from "@earendil-works/pi-roam/v1/providers";
 import { ModelRows, modelRows } from "@earendil-works/pi-roam/v1/server/providers";
-import { AgentSetup, CodingAgentId } from "./agent-contract.ts";
+import { AgentSetup, ALLOW_ALL, CodingAgentId } from "./agent-contract.ts";
+import type { AgentName } from "./contract.ts";
 import { acpPlugin } from "./plugin.ts";
 
 const Of = { thing: CodingAgentId };
@@ -33,11 +35,29 @@ export const AgentStore = acpPlugin.local("agent-store", {
 	},
 });
 
-const Agents = acpPlugin.table("agents", {
+const AgentsV1 = acpPlugin.table("agents", {
 	version: 1,
 	columns: { thing: CodingAgentId, setup: json(AgentSetup, { version: 1 }) },
 	key: ["thing"],
 });
+
+/** The mode each agent starts in by itself. */
+const OWN_MODES: Readonly<Record<AgentName, string>> = { claude: "auto", codex: "agent", antigravity: "default" };
+
+/** Version 2: an agent nobody chose a mode for allows everything, the default now; a mode a person chose stays. */
+const Agents = evolveTable(AgentsV1, (t) =>
+	t.json(
+		"setup",
+		json(AgentSetup, {
+			version: 2,
+			migrate: (old) => {
+				// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- version 1's shape; Chord checks the result.
+				const setup = old as AgentSetup;
+				return setup.mode === OWN_MODES[setup.agent] ? { ...setup, mode: ALLOW_ALL } : setup;
+			},
+		}),
+	),
+);
 
 /** Each agent's models as rows, for its provider's `models` list. */
 export const AgentModels = acpPlugin.local("agent-models", { version: 1, params: Of, members: { rows: ModelRows } });

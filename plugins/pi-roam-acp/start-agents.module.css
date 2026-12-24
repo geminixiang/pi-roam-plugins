@@ -25,8 +25,24 @@
 	transition: background-color var(--semantic-transition-feedback);
 }
 
-.agent[data-added] {
+/* An agent that is there and its mode: one pill, two presses. */
+.pill {
+	display: inline-flex;
+	align-items: center;
+	border-radius: var(--semantic-dimension-radius-full);
+}
+
+.pill[data-added] {
 	background: var(--semantic-color-background-fill-secondary);
+}
+
+.pill > .mode {
+	margin-inline-end: 0.5rem;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+
+.agent[data-added] {
 	color: var(--semantic-color-text-primary);
 }
 
@@ -57,4 +73,9 @@
 	.agent {
 		block-size: 2.75rem;
 	}
+}
+
+/* In a chat's footer: the size of the model beside it. */
+.chatMode {
+	font: var(--semantic-typography-ui-secondary);
 }

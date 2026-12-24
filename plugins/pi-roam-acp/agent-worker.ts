@@ -196,7 +196,8 @@ function provider(
 						options?.reasoning === undefined
 							? undefined
 							: (model.thinkingLevelMap?.[options.reasoning] ?? undefined),
-					mode: launch.mode,
+					// Outside a chat nobody can answer it: its own mode, whatever it asks refused.
+					mode: conversation === undefined ? "" : launch.mode,
 				},
 				messages,
 				signal: options?.signal,

@@ -22,6 +22,11 @@ import { acpPlugin } from "./plugin.ts";
 
 const Choice = obj({ value: str(), name: str() });
 
+/** The mode every agent has here, beside its own: it never asks. */
+export const ALLOW_ALL = "allow-all";
+/** Agents' own modes that never ask: what `ALLOW_ALL` sets where there is one, so they aren't offered beside it. */
+export const NEVER_ASK: readonly string[] = ["bypassPermissions", "agent-full-access", "yolo"];
+
 /** What an agent offered when it was last asked, and how it works here. */
 export const AgentSetup = obj({
 	agent: AgentName,
@@ -29,7 +34,7 @@ export const AgentSetup = obj({
 	models: arr(obj({ value: str(), name: str(), size: opt(num()) })),
 	/** How hard it can think, by its own names. */
 	efforts: arr(Choice),
-	/** How much it asks before it acts; `mode` is the one to work with. */
+	/** How much it asks before it acts, by its own names; `mode` is the one to work with, `ALLOW_ALL` or one of them. */
 	modes: arr(Choice),
 	mode: str(),
 	askedAt: EpochMs,

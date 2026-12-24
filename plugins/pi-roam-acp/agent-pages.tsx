@@ -20,22 +20,30 @@ import {
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
 import { useEffect, useMemo, useState } from "react";
-import { CodingAgentKind } from "./agent-contract.ts";
+import { type CodingAgentId, CodingAgentKind } from "./agent-contract.ts";
 import { AGENT_NAMES, AGENT_TITLES, COMMANDS } from "./agents.ts";
 import type { AgentName } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { useModeName } from "./mode-picker.tsx";
 
 const AGENT = ["agent"] as const;
 const NONE: readonly AgentName[] = [];
 
+export type AddedAgent = { readonly thing: CodingAgentId; readonly agent: AgentName };
+
 /** The agents added already that this place sees; `undefined` until that is known. */
-export function useAdded(workspace: WorkspaceId): readonly AgentName[] | undefined {
+export function useAdded(workspace: WorkspaceId): readonly AddedAgent[] | undefined {
 	const list = useThings(workspace, { kind: CodingAgentKind });
 	const rows = list.kind === "ready" ? list.rows : undefined;
 	const params = useMemo(() => (rows ?? []).map(({ thing }) => ({ workspace, thing })), [rows, workspace]);
 	const holds = useHeldEach(CodingAgentKind.contract, params, AGENT);
 	if (rows === undefined || holds.some(({ kind }) => kind === "loading")) return undefined;
-	return holds.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.agent] : []));
+	return holds.flatMap((hold, at) => {
+		const row = rows[at];
+		if (hold.kind !== "ready" || row === undefined) return [];
+		// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- listed as a thing of this kind.
+		return [{ thing: row.thing as unknown as CodingAgentId, agent: hold.held.data.agent }];
+	});
 }
 
 /** The agent a person pressed to add, for the form that opens next. */
@@ -46,7 +54,8 @@ export const askFor = (agent: AgentName): void => {
 
 export function AgentMake({ workspace, onState, blocked }: MakeProps<InputOf<typeof CodingAgentKind>>) {
 	const { t } = useMessages(messages);
-	const added = useAdded(workspace) ?? NONE;
+	const there = useAdded(workspace);
+	const added = useMemo(() => there?.map((one) => one.agent) ?? NONE, [there]);
 	const [picked, setPicked] = useState(asked);
 	useEffect(() => {
 		asked = undefined;
@@ -102,6 +111,7 @@ export function AgentSettings({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const { agent, mode, modes, models, modelsRefreshedAt } = held.data;
+	const nameOf = useModeName();
 	const configure = readOnly ? undefined : held.can.configure;
 	const manage = readOnly ? undefined : held.can.manage;
 	return (
@@ -115,7 +125,7 @@ export function AgentSettings({
 					<PickRow
 						label={t("mode")}
 						onPick={configure && ((next) => action.run((ctx) => configure.setMode({ mode: next }, ctx)))}
-						options={modes.map(({ value, name }) => ({ value, label: name }))}
+						options={modes.map((one) => ({ value: one.value, label: nameOf(one) }))}
 						presentation="dropdown"
 						value={mode}
 					/>
