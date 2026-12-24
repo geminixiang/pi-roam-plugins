@@ -1,6 +1,6 @@
 {
 	"name": "@geminixiang/pi-roam-acp",
-	"version": "0.4.0",
+	"version": "0.4.1",
 	"description": "Claude Code, Codex and Antigravity in Pi Roam's own chat, over the Agent Client Protocol.",
 	"keywords": [
 		"acp",

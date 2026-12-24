@@ -75,7 +75,16 @@
 	}
 }
 
-/* In a chat's footer: the size of the model beside it. */
-.chatMode {
+/* In a chat's footer: after the model and its thinking level, in their look. The footer draws plugins' parts first, so
+ * its order is set here: the pickers, the mode, then the folder and the figures at the end. */
+.chatMode.chatMode {
+	order: 1;
+	flex: 0 1 auto;
+	min-inline-size: 0;
 	font: var(--semantic-typography-ui-secondary);
+	letter-spacing: var(--semantic-typography-ui-secondary-letter-spacing);
+}
+
+[data-composer-footer]:has(> * > .chatMode) > :has([data-composer-figures]) {
+	order: 2;
 }

@@ -92,7 +92,7 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 								</Tooltip.Portal>
 							</Tooltip.Root>
 							{only === undefined ? null : (
-								<ModePicker className={styles.mode} thing={only.thing} workspace={workspace} />
+								<ModePicker arrow className={styles.mode} thing={only.thing} workspace={workspace} />
 							)}
 						</span>
 					);

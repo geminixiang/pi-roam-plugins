@@ -23,10 +23,13 @@ export function ModePicker({
 	workspace,
 	thing,
 	className,
+	arrow = false,
 }: {
 	readonly workspace: WorkspaceId;
 	readonly thing: CodingAgentId;
 	readonly className?: string | undefined;
+	/** Whether it shows a ▾: a chat's footer has none on its pickers. */
+	readonly arrow?: boolean;
 }) {
 	const { t } = useMessages(messages);
 	const nameOf = useModeName();
@@ -59,7 +62,7 @@ export function ModePicker({
 				<Dropdown.Value>
 					{() => (mode === ALLOW_ALL ? "YOLO" : now === undefined ? mode : nameOf(now))}
 				</Dropdown.Value>
-				<Dropdown.Icon />
+				{arrow ? <Dropdown.Icon /> : null}
 			</Dropdown.Trigger>
 			<Dropdown.Portal>
 				<Dropdown.Positioner>

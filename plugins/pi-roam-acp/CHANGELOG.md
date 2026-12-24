@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.1]
+
+- The mode stands after the model and the thinking level, in their look.
+
 ## [0.4.0]
 
 - Agents allow everything (YOLO) by default. A mode you chose before stays.
