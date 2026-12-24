@@ -298,7 +298,7 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 						const { status, result } = settled.value;
 						const choice =
 							typeof result === "object" && result !== null && "choice" in result ? result.choice : undefined;
-						const valid = typeof choice === "string" && step.asks.answers.some(({ id }) => id === choice);
+						const valid = typeof choice === "string" && step.asks.answers.some((option) => option.id === choice);
 						step.asks.answer(status === "resolved" && valid ? choice : refusal);
 					} else {
 						step.asks.answer(refusal);
