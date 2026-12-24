@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { existsSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
 import {
 	BACKGROUND_CONTEXT as context,
@@ -20,6 +23,8 @@ import {
 	testServer,
 } from "@earendil-works/pi-roam/v1/testing";
 import { Reader } from "../../brief/reader-contract.ts";
+
+process.env.PI_CODING_AGENT_DIR = mkdtempSync(path.join(tmpdir(), "inbox-without-mgrd-"));
 
 let t: TestServer;
 let owner: PagePerson;
@@ -68,7 +73,6 @@ it("runs no tool, whatever the text talks the model into", async () => {
 	const { session, question } = await asking([callAnswer("bash", { command: "touch /tmp/inbox-reader-ran" }), "{}"]);
 	const { answer } = await asServer(async (ctx) => (await ctx.get(Reader, { session })).ask(question, ctx));
 	assert.equal(answer, "{}");
-	const { existsSync } = await import("node:fs");
 	assert.ok(!existsSync("/tmp/inbox-reader-ran"));
 });
 
