@@ -2,6 +2,16 @@
 
 A soft, round theme for [Pi Roam](https://pi.dev/roam), in light and dark.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
+  <img src="docs/images/desktop-light.png" alt="Pi Roam with the Mochi theme: a chat and a files pane as cards beside the sidebar">
+</picture>
+
+<p>
+  <img src="docs/images/phone-chat.png" width="260" alt="A chat on a phone, light">
+  <img src="docs/images/phone-sidebar.png" width="260" alt="The sidebar on a phone, dark">
+</p>
+
 ## Install
 
 Mochi comes with [pi-roam-plugins](../../README.md#install). Needs Pi Roam 1.10 or newer.

@@ -6,6 +6,11 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | ------------------------------ | -------------------------------------- |
 | [Mochi](plugins/pi-roam-mochi) | A soft, round theme, in light and dark |
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">
+  <img src="plugins/pi-roam-mochi/docs/images/desktop-light.png" alt="Pi Roam with the Mochi theme: a chat and a files pane as cards beside the sidebar">
+</picture>
+
 ## Install
 
 On the Plugins page, choose **Add plugin** and enter `git:github.com/geminixiang/pi-roam-plugins`, or run:
