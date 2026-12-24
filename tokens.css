@@ -1,0 +1,111 @@
+/* Mochi's tokens: rounder corners and Rex's colours. Every part of Pi Roam's pages draws from the brand's
+ * tokens, so setting them here restyles the pages without naming their parts. `:root:root` outweighs the brand's own
+ * `:root` rules whatever order the stylesheets load in.
+ *
+ * The colours are two of Rex's themes (its app bundle's `themes.json`): Merino Light and Ink Meridian. Each token is
+ * `light-dark(light, dark)`: the brand's tokens already set `color-scheme` for the theme the person chose and for the
+ * device's, so one list serves both. The frame (`surface`) is Rex's sidebar; a card (`canvas`) is its terminal's white
+ * in the light scheme and its raised surface in the dark one, a step up from Rex's own near-black pane. */
+:root:root {
+	/* Corners: 8, 12 and 18 px for the brand's 3, 6 and 12. */
+	--primitive-dimension-radius-100: 0.5rem;
+	--primitive-dimension-radius-200: 0.75rem;
+	--primitive-dimension-radius-300: 1.125rem;
+
+	/* Fills: the card, the frame, what stands on a card. */
+	--semantic-color-background-canvas: light-dark(#ffffff, #202734);
+	--semantic-color-background-surface: light-dark(#eceef2, #171d29);
+	--semantic-color-background-fill-secondary: light-dark(#f0f1f3, #2a3141);
+	--semantic-color-background-fill-secondary-hover: light-dark(#e9eaed, #30384a);
+	--semantic-color-background-fill-secondary-active: light-dark(#e1e3e7, #373f52);
+	--semantic-color-background-skeleton: light-dark(#e1e3e7, #373f52);
+	--semantic-color-background-switch: light-dark(#a4a6aa, #505868);
+	--semantic-color-background-switch-knob: light-dark(#ffffff, #101623);
+	--semantic-color-background-fill-inverse: light-dark(#1f2328, #ccd6ea);
+	--semantic-color-background-fill-inverse-hover: light-dark(#2c3138, #dbe3f2);
+	--semantic-color-background-fill-inverse-active: light-dark(#3a4048, #b9c5dc);
+
+	/* Hover and press: a shade of the text's colour, or of the accent's. */
+	--semantic-color-background-fill-ghost-neutral-hover: light-dark(rgb(31 35 40 / 0.055), rgb(204 214 234 / 0.06));
+	--semantic-color-background-fill-ghost-neutral-active: light-dark(rgb(31 35 40 / 0.095), rgb(204 214 234 / 0.11));
+	--semantic-color-background-fill-ghost-hover: light-dark(rgb(6 103 216 / 0.058), rgb(131 168 242 / 0.07));
+	--semantic-color-background-fill-ghost-active: light-dark(rgb(6 103 216 / 0.122), rgb(131 168 242 / 0.13));
+	--semantic-color-background-fill-ghost-information-hover: var(--semantic-color-background-fill-ghost-hover);
+	--semantic-color-background-fill-ghost-information-active: var(--semantic-color-background-fill-ghost-active);
+
+	/* The accent. */
+	--semantic-color-background-fill-primary: light-dark(#0969da, #83a8f2);
+	--semantic-color-background-fill-primary-hover: light-dark(#0860c7, #95b5f4);
+	--semantic-color-background-fill-primary-active: light-dark(#0757b4, #6f96e8);
+	--semantic-color-background-fill-primary-information: var(--semantic-color-background-fill-primary);
+	--semantic-color-background-fill-primary-information-hover: var(--semantic-color-background-fill-primary-hover);
+	--semantic-color-background-fill-primary-information-active: var(--semantic-color-background-fill-primary-active);
+	--semantic-color-background-fill-selected: var(--semantic-color-background-fill-primary);
+	--semantic-color-background-fill-selected-hover: var(--semantic-color-background-fill-primary-hover);
+	--semantic-color-background-fill-selected-active: var(--semantic-color-background-fill-primary-active);
+	--semantic-color-focus-ring: light-dark(#0969da, #83a8f2);
+	--semantic-color-focus-halo: light-dark(rgb(6 103 216 / 0.3), rgb(131 168 242 / 0.35));
+
+	/* Status: failed, done, a warning, a note. */
+	--semantic-color-background-fill-primary-negative: light-dark(#cf222e, #de6e7c);
+	--semantic-color-background-fill-primary-positive: light-dark(#116329, #7cbf8e);
+	--semantic-color-background-fill-primary-warning: light-dark(#9d5c00, #d9b06e);
+	--semantic-color-background-fill-secondary-information: light-dark(#e6effc, #1d283e);
+	--semantic-color-background-fill-secondary-negative: light-dark(#fee9e7, #2e2431);
+	--semantic-color-background-fill-secondary-positive: light-dark(#e5ede6, #1f2d33);
+	--semantic-color-background-fill-secondary-warning: light-dark(#f5ede5, #2b2c30);
+
+	/* Edges. */
+	--semantic-color-border-secondary: light-dark(#e7e9eb, #2f3645);
+	--semantic-color-border-primary: light-dark(#a4a6aa, #505868);
+	--semantic-color-border-edge: light-dark(rgb(31 35 40 / 0.1), rgb(204 214 234 / 0.12));
+	--semantic-color-border-information: light-dark(#0969da, #6f96e8);
+	--semantic-color-border-negative: light-dark(#cf222e, #de6e7c);
+	--semantic-color-border-positive: light-dark(#116329, #7cbf8e);
+	--semantic-color-border-warning: light-dark(#9d5c00, #d9b06e);
+
+	/* Text. */
+	--semantic-color-text-primary: light-dark(#1f2328, #ccd6ea);
+	--semantic-color-text-secondary: light-dark(#696d71, #848d9f);
+	--semantic-color-text-link: light-dark(#0667d8, #83a8f2);
+	--semantic-color-text-information: light-dark(#0667d8, #8db0f2);
+	--semantic-color-text-negative: light-dark(#cf222e, #de6e7c);
+	--semantic-color-text-positive: light-dark(#116329, #7cbf8e);
+	--semantic-color-text-warning: light-dark(#9d5c00, #d9b06e);
+	--semantic-color-text-on-primary-fill: light-dark(#ffffff, #101623);
+	--semantic-color-text-on-inverse-fill: light-dark(#ffffff, #101623);
+	--semantic-color-icon-on-selected-fill: light-dark(#ffffff, #101623);
+	--semantic-color-text-on-secondary-fill: light-dark(#1f2328, #ccd6ea);
+	--semantic-color-text-on-secondary-fill-information: light-dark(#0667d8, #8db0f2);
+	--semantic-color-text-on-secondary-fill-negative: light-dark(#cf222e, #ec8b97);
+	--semantic-color-text-on-secondary-fill-positive: light-dark(#116329, #98d4a7);
+	--semantic-color-text-on-secondary-fill-warning: light-dark(#9d5c00, #e9c78c);
+
+	/* Code: Rex's ANSI palette. */
+	--semantic-color-text-code: light-dark(#1f2328, #ccd6ea);
+	--semantic-color-text-code-comment: light-dark(#6e7781, #58657f);
+	--semantic-color-text-code-punctuation: light-dark(#57606a, #aab8d0);
+	--semantic-color-text-code-keyword: light-dark(#cf222e, #de6e7c);
+	--semantic-color-text-code-function: light-dark(#8250df, #bda3ec);
+	--semantic-color-text-code-string: light-dark(#116329, #98d4a7);
+	--semantic-color-text-code-number: light-dark(#0969da, #8db0f2);
+	--semantic-color-text-code-type: light-dark(#9d5c00, #e9c78c);
+	--semantic-color-text-code-variable: light-dark(#1b7c83, #87cee2);
+
+	/* What opens over the page. */
+	--semantic-shadow-popup: 0px 8px 28px 0px light-dark(rgb(31 35 40 / 0.14), rgb(0 0 0 / 0.4));
+
+	/* Mochi's own measures (`frame.css`, `touch.css`): a rail row's height (a mouse's, a finger's below),
+	 * the frame's gap around a card, a card's corner (8 px: Rex's panes, measured on its window), and the corner of
+	 * what floats over the page or runs to a phone's edges (a dialog, the drawer). */
+	--mochi-row: 2.5rem;
+	--mochi-gap: var(--semantic-dimension-space-padding-small);
+	--mochi-card: 0.5rem;
+	--mochi-sheet: var(--semantic-dimension-radius-large);
+}
+
+@media (pointer: coarse) {
+	:root:root {
+		--mochi-row: 2.875rem;
+	}
+}

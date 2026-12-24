@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.mochi",
+	"version": "0.1.0",
+	"title": "Mochi",
+	"description": "A theme for Pi Roam, soft and round: Rex's colours in light and dark, no dividing lines, panes as cards in a frame, and controls sized for a finger.",
+	"icon": "auto_awesome"
+}
