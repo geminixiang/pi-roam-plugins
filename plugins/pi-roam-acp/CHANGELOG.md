@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.2]
+
+- Agents are added from the start screen; the New menu no longer lists them.
+
 ## [0.3.1]
 
 - A new chat shows which agents are added. Press one to pick its model, or to add it.

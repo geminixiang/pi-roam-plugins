@@ -1,6 +1,6 @@
 // The page: the kind's view and make form, and its sessions in the coding app's rail with a mark while one works.
-import { defineFacet, Pi, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { Recommended, requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
+import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import { requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
 import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
@@ -41,7 +41,6 @@ export default defineFacet((_host, self) => {
 	composerPart(self, { slot: "below", part: acpPlugin.id("agents"), component: StartAgents });
 	toolCard(self, STEP_TOOL, stepCard);
 	requestForm(self, PermissionRequest, PermissionForm);
-	self.contribute(Recommended, [{ place: Pi, kinds: [CodingAgentKind] }]);
 	self.contribute(CodingRailRows, [{ kind: AcpSessionKind.name, mark: Mark }]);
 	self.contribute(Translations, messages.translations);
 });
