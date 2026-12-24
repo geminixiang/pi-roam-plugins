@@ -8,6 +8,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | [ACP agents](plugins/pi-roam-acp)        | Claude Code, Codex and Antigravity in Pi's own chat                                                                                      |
 | [Connectors](plugins/pi-roam-connectors) | Notion, Linear, Sentry and more, from cards                                                                                              |
 | [Inbox](plugins/pi-roam-inbox)           | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
+| [Dictation](plugins/pi-roam-dictation)   | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">

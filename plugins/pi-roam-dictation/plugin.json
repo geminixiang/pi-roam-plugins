@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.dictation",
+	"version": "0.1.0",
+	"title": "Dictation",
+	"description": "Speak into the message box: Taiwanese Mandarin mixed with English, recognized on your own machine.",
+	"icon": "keyboard",
+	"requires": ["pi.transcript"]
+}
