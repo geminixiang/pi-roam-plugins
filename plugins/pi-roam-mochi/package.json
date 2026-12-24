@@ -1,0 +1,30 @@
+{
+	"name": "@geminixiang/pi-roam-mochi",
+	"version": "0.1.0",
+	"description": "A theme for Pi Roam, soft and round: Rex's colours in light and dark, no dividing lines, panes as cards in a frame, and controls sized for a finger.",
+	"keywords": [
+		"pi",
+		"pi-roam",
+		"pi-roam-plugin",
+		"theme"
+	],
+	"license": "MIT",
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/geminixiang/pi-roam-plugins.git",
+		"directory": "plugins/pi-roam-mochi"
+	},
+	"type": "module",
+	"scripts": {
+		"check": "tsc -p . && pi-roam plugin check ."
+	},
+	"devDependencies": {
+		"@earendil-works/pi-roam": "1.11.0"
+	},
+	"peerDependencies": {
+		"@earendil-works/pi-roam": "^1.10.0"
+	},
+	"engines": {
+		"node": ">=26.15.1"
+	}
+}
