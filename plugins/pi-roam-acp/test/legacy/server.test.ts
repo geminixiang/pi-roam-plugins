@@ -17,7 +17,7 @@ import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { type PagePerson, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { type AcpSessionId, AcpSessionKind } from "../../contract.ts";
 
-const ROOT = fileURLToPath(new URL("../../../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
 const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.mjs", import.meta.url));
 
 const PATH = process.env.PATH;

@@ -129,7 +129,11 @@ export function serveAgents(
 						throw invalid("args", `The agent has no mode ${mode}.`);
 					return store.change({ thing, mode }, ctx);
 				},
-				learned: ({ model, size }, ctx) => store.change({ thing, size: { model, size } }, ctx),
+				learned: async ({ model, size }, ctx) => {
+					if (!Number.isSafeInteger(size) || size < 1)
+						throw invalid("args", "A model's size is a whole number above 0.");
+					return store.change({ thing, size: { model, size } }, ctx);
+				},
 			};
 		},
 		making: async ({ thing, workspace, input, by }, ctx) => {
