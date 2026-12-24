@@ -11,7 +11,7 @@ A microphone in [Pi Roam](https://pi.dev/roam)'s message box. Press it and speak
 ## Good to know
 
 - The sound goes to the machine that runs Pi, over Pi's own link, and is not kept. No speech service is involved.
-- While you speak, the words so far stand under the message box. They can still change until the sentence is written down.
+- While you speak, the words so far float above the message box. They can still change until the sentence is written down.
 - The model is loaded when you press the microphone and leaves memory (about 1.5 GB) after ten idle minutes. The next first sentence then takes longer.
 - The browser needs https, or Pi's own machine, to allow the microphone.
 - Only people who are Admin of Pi can dictate.

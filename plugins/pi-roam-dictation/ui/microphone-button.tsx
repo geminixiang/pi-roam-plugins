@@ -7,6 +7,7 @@ import { type Phase, startDictating, stopDictating, useDictating } from "./dicta
 import styles from "./dictation.module.css";
 import { DictationSheet } from "./dictation-sheet.tsx";
 import { MicrophoneIcon } from "./microphone-icon.tsx";
+import { PreviewBubble } from "./preview-bubble.tsx";
 import { type Dictation, useDictation } from "./use-dictation.ts";
 
 const SHEET = "dictation";
@@ -28,10 +29,11 @@ export function MicrophoneButton(props: ComposerButtonProps) {
 function Microphone({ where, insert, dictation }: ComposerButtonProps & { readonly dictation: Dictation }) {
 	const { t } = useMessages(messages);
 	const composer = composerOf(where);
-	const { phase, level } = useDictating(composer);
+	const { phase, level, preview } = useDictating(composer);
 	const { data, use } = dictation;
 	const action = useAction(use);
 	const sheet = useSheet();
+	const control = useRef<HTMLSpanElement>(null);
 	const latest = useRef({ insert, use, action });
 	useEffect(() => {
 		latest.current = { insert, use, action };
@@ -53,7 +55,12 @@ function Microphone({ where, insert, dictation }: ComposerButtonProps & { readon
 		);
 	};
 	return (
-		<span className={styles.control} data-dictation={phase} style={{ "--dictation-level": level } as CSSProperties}>
+		<span
+			className={styles.control}
+			data-dictation={phase}
+			ref={control}
+			style={{ "--dictation-level": level } as CSSProperties}
+		>
 			<IconButton
 				aria-label={t(SAID[phase])}
 				aria-pressed={phase !== "off"}
@@ -67,6 +74,7 @@ function Microphone({ where, insert, dictation }: ComposerButtonProps & { readon
 			>
 				{phase === "off" ? <MicrophoneIcon /> : <span className={styles.orb} />}
 			</IconButton>
+			{preview === "" ? null : <PreviewBubble beside={control} text={preview} />}
 			{sheet.isOpen(SHEET) ? <DictationSheet dictation={dictation} onClose={() => sheet.close()} /> : null}
 		</span>
 	);

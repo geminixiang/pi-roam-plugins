@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.2]
+
+- The words so far float right above the message box and move nothing.
+
 ## [0.1.1]
 
 - Shows the words while you speak, and writes a sentence down in less than half the time.
