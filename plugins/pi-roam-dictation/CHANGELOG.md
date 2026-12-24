@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.3]
+
+- Sentences keep their order when the message box has no cursor. New ones landed in front.
+
 ## [0.1.2]
 
 - The words so far float right above the message box and move nothing.

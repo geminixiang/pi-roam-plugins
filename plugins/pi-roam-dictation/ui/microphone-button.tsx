@@ -6,6 +6,7 @@ import { messages } from "../i18n/messages.ts";
 import { type Phase, startDictating, stopDictating, useDictating } from "./dictating.ts";
 import styles from "./dictation.module.css";
 import { DictationSheet } from "./dictation-sheet.tsx";
+import { releaseHiddenCaret } from "./hidden-caret.ts";
 import { MicrophoneIcon } from "./microphone-icon.tsx";
 import { PreviewBubble } from "./preview-bubble.tsx";
 import { type Dictation, useDictation } from "./use-dictation.ts";
@@ -51,7 +52,10 @@ function Microphone({ where, insert, dictation }: ComposerButtonProps & { readon
 				if (answer.kind === "failed") throw new Error(answer.error);
 				return answer.kind === "done" ? answer.value.text : "";
 			},
-			(text) => latest.current.insert(text),
+			(text) => {
+				releaseHiddenCaret(control.current);
+				latest.current.insert(text);
+			},
 		);
 	};
 	return (
