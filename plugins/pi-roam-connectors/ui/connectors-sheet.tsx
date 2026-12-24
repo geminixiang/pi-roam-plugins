@@ -1,0 +1,62 @@
+import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
+import {
+	ActionRow,
+	AddIcon,
+	AddThing,
+	RowList,
+	RowNote,
+	SearchField,
+	SheetFrame,
+	useMessages,
+} from "@earendil-works/pi-roam/v1/web";
+import { useState } from "react";
+import { SERVICES } from "../catalog/services.ts";
+import { messages } from "../i18n/messages.ts";
+import { ConnectorCard } from "./connector-card.tsx";
+import styles from "./connectors.module.css";
+import type { Connections } from "./use-connections.ts";
+
+export function ConnectorsSheet({
+	connections,
+	onClose,
+}: {
+	readonly connections: Connections;
+	readonly onClose: () => void;
+}) {
+	const { t } = useMessages(messages);
+	const [query, setQuery] = useState("");
+	const [addingOther, setAddingOther] = useState(false);
+	const { pi, mayAdd, of } = connections;
+	const words = query.trim().toLowerCase();
+	const found = SERVICES.filter(({ id, name }) => `${name} ${t(id)}`.toLowerCase().includes(words));
+	return (
+		<SheetFrame onClose={onClose} title={t("title")}>
+			<div className={styles.sheet} data-connectors="">
+				<RowNote>{mayAdd ? t("intro") : t("cantAdd")}</RowNote>
+				<SearchField autoFocus={false} onChange={setQuery} placeholder={t("search")} value={query} />
+				{found.length === 0 ? <RowNote>{t("noneFound")}</RowNote> : null}
+				<ul className={styles.cards}>
+					{found.map((service) => (
+						<ConnectorCard connection={of(service)} key={service.id} mayAdd={mayAdd} pi={pi} service={service} />
+					))}
+				</ul>
+				{mayAdd ? (
+					<>
+						<RowNote>{t("otherHint")}</RowNote>
+						<RowList>
+							<ActionRow Icon={AddIcon} label={t("other")} onChoose={() => setAddingOther(true)} />
+						</RowList>
+					</>
+				) : null}
+				{addingOther ? (
+					<AddThing
+						onAdded={() => setAddingOther(false)}
+						onClose={() => setAddingOther(false)}
+						start={{ kind: McpServerKind.name }}
+						workspace={pi}
+					/>
+				) : null}
+			</div>
+		</SheetFrame>
+	);
+}
