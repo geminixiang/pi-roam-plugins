@@ -28,6 +28,8 @@ See [Develop](../../README.md#develop) for setup.
 | `ui/`      | The button, the sheet and the cards           |
 | `i18n/`    | The texts                                     |
 
+`test/live/` connects Hugging Face for real and lets a session's model call it. It needs the network and the packages of an installed Pi Roam, so `npm test` leaves it out.
+
 Before adding a service, check that the address is the service's own and that **Sign in** reaches its sign-in page.
 
 ## Credits
