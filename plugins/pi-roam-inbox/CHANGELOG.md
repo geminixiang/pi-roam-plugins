@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.2.0]
+
+- Sorts GitHub threads by whose turn it is, with the next step, once you pick a model. The model gets the whole thread and no tools.
+
 ## [0.1.1]
 
 - Shows a long title whole.

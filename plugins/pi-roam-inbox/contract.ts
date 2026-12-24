@@ -1,4 +1,5 @@
-import { admin, arr, int, method, obj, oneOf, type Static, str } from "@earendil-works/pi-roam/v1";
+import { admin, arr, int, method, nul, obj, oneOf, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { Turn } from "./brief/brief.ts";
 import { messages } from "./i18n/messages.ts";
 import { inboxPlugin } from "./plugin.ts";
 
@@ -16,7 +17,7 @@ export type Item = Static<typeof Item>;
 export const Link = oneOf("connecting", "connected", "offline");
 export type Link = Static<typeof Link>;
 
-export const InboxKind = inboxPlugin.thing("inbox", {
+export const InboxKindV1 = inboxPlugin.thing("inbox", {
 	version: 1,
 	state: { items: arr(Item), link: Link },
 	methods: { addNote: method(obj({ title: str({ min: 1, max: 500 }) })) },
@@ -26,3 +27,28 @@ export const InboxKind = inboxPlugin.thing("inbox", {
 	},
 	seed: { name: "Inbox", input: {} },
 });
+
+export const Brief = obj({
+	url: str(),
+	title: str(),
+	repo: str(),
+	turn: Turn,
+	who: str(),
+	todo: str(),
+	because: str(),
+	at: str(),
+});
+export type Brief = Static<typeof Brief>;
+
+export const ReaderChoice = obj({ provider: str({ min: 1, max: 200 }), model: str({ min: 1, max: 200 }) });
+export type ReaderChoice = Static<typeof ReaderChoice>;
+
+export const InboxKind = InboxKindV1.evolve((edit) =>
+	edit
+		.addState("briefs", arr(Brief))
+		.addState("waiting", int())
+		.addState("reader", union([nul(), ReaderChoice]))
+		.addMethod("setReader", obj({ reader: union([nul(), ReaderChoice]) }), nul())
+		.changeTick("read", { gives: ["items", "link", "briefs", "waiting", "reader"] })
+		.changeTick("add", { gives: ["read", "addNote", "setReader"] }),
+);

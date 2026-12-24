@@ -1,3 +1,4 @@
+import { formatNumber } from "@earendil-works/pi-roam/v1";
 import { inboxPlugin } from "../plugin.ts";
 
 export const messages = inboxPlugin.messages({
@@ -12,6 +13,17 @@ export const messages = inboxPlugin.messages({
 		connecting: "Connecting to mgrd…",
 		offline: "mgrd isn't running on this device. Nothing new arrives until it does.",
 		yours: "Yours",
+		me: (count: number) => `Your turn (${formatNumber(count)})`,
+		unclear: (count: number) => `Not clear whose turn (${formatNumber(count)})`,
+		others: (count: number) => `Waiting for others (${formatNumber(count)})`,
+		done: (count: number) => `Done (${formatNumber(count)})`,
+		waitsFor: (who: string) => `waits for ${who}`,
+		notRead: "It could not be read. Open it to see.",
+		notSorted: "Not sorted",
+		readerOff:
+			"Pick a model to sort GitHub threads by whose turn it is. Their full text and comments go to that model.",
+		readerOn: "This model reads each GitHub thread that changes, with its full text and comments. It can be wrong.",
+		reading: (count: number) => `Reading ${formatNumber(count)} GitHub threads…`,
 		tickRead: "Read",
 		tickAdd: "Add",
 	},
@@ -26,6 +38,16 @@ export const messages = inboxPlugin.messages({
 		connecting: "正在連接 mgrd…",
 		offline: "這部裝置上的 mgrd 沒有在執行，恢復前不會有新的項目。",
 		yours: "自己加的",
+		me: (count: number) => `輪到您（${formatNumber(count)}）`,
+		unclear: (count: number) => `看不出輪到誰（${formatNumber(count)}）`,
+		others: (count: number) => `等別人（${formatNumber(count)}）`,
+		done: (count: number) => `已結束（${formatNumber(count)}）`,
+		waitsFor: (who: string) => `在等 ${who}`,
+		notRead: "沒能讀到內容，請打開原文看。",
+		notSorted: "未分類",
+		readerOff: "選一個模型，就會依「輪到誰」整理 GitHub 的項目。完整內文和留言會送給那個模型。",
+		readerOn: "GitHub 項目有新動態時，這個模型會讀完整內文和留言。它可能會看錯。",
+		reading: (count: number) => `正在讀 ${formatNumber(count)} 件 GitHub 項目…`,
 		tickRead: "讀取",
 		tickAdd: "新增",
 	},

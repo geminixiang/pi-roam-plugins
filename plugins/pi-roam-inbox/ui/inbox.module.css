@@ -61,3 +61,35 @@
 	color: var(--semantic-color-text-secondary);
 	font: var(--semantic-typography-ui-tertiary);
 }
+
+.zone,
+.heading {
+	margin: 0;
+}
+
+.zone {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.zone > h3,
+.zone > summary,
+.heading {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+	font-weight: 600;
+}
+
+.zone > summary {
+	min-block-size: 2.75rem;
+	align-content: center;
+	cursor: pointer;
+}
+
+.item > p {
+	margin: 0;
+	color: var(--semantic-color-text-primary);
+	font: var(--semantic-typography-ui-secondary);
+}
