@@ -5,7 +5,7 @@ import { afterEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import { epochNow } from "@earendil-works/pi-roam/v1";
 import { AgentRun, type RunHost } from "../agent-run.ts";
-import type { Item, Live } from "../contract.ts";
+import { type Item, type Live, NO_USAGE } from "../contract.ts";
 
 const FAKE = fileURLToPath(new URL("fake-agent.mjs", import.meta.url));
 let run: AgentRun;
@@ -20,6 +20,7 @@ function start(host: Partial<RunHost> = {}) {
 		folder: tmpdir(),
 		resume: undefined,
 		nextSeq: 0,
+		usage: NO_USAGE,
 		now: epochNow,
 		changed: () => watching.forEach((look) => look()),
 		finished: async (items) => void kept.push(...items),
@@ -122,4 +123,25 @@ it("says when the program is not there", async () => {
 	await run.send("hi");
 	await until(rested);
 	assert.match(kept.at(-1)!.text, /ENOENT/);
+});
+
+it("counts what each turn used, and a price that starts anew after the agent does", async () => {
+	const { until } = start({ usage: { ...NO_USAGE, cost: 2 } });
+	await run.send("spend 0.5");
+	await until(rested);
+	const { used, size, last, total, cost, lastCost } = run.live.usage;
+	assert.deepEqual([used, size, cost, lastCost], [900, 1000, 2.5, 0.5]);
+	assert.deepEqual(last, { input: 10, read: 80, written: 10, output: 5 });
+	assert.deepEqual(total, last);
+	await run.send("spend 0.75");
+	await until(rested);
+	assert.deepEqual([run.live.usage.cost, run.live.usage.lastCost], [2.75, 0.25]);
+	assert.equal(run.live.usage.total.read, 160);
+});
+
+it("goes on from a price that counts the earlier turns", async () => {
+	const { until } = start({ usage: { ...NO_USAGE, cost: 2 } });
+	await run.send("spend 2.25");
+	await until(rested);
+	assert.deepEqual([run.live.usage.cost, run.live.usage.lastCost], [2.25, 0.25]);
 });

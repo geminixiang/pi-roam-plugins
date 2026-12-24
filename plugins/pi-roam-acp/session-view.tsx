@@ -1,21 +1,28 @@
 // A coding agent's session on the page: Pi Roam's own column, dock and composer, with the agent's transcript between.
 // The finished rows come from the stored list, the ones under way from `live`; both are one list by `seq`.
-import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Button, CopyButton } from "@earendil-works/elanor-react";
+import { Button } from "@earendil-works/elanor-react";
 import { ErrorLine, type ThingViewProps, useAction, useMessages } from "@earendil-works/pi-roam/v1/web";
-import { Composer, TranscriptColumn, TranscriptDock, WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import {
+	Composer,
+	type ComposerHandle,
+	TranscriptColumn,
+	TranscriptDock,
+} from "@earendil-works/pi-roam/v1/web/transcript";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { AGENT_TITLES } from "./agents.ts";
-import type { AcpSessionKind, Ask, FileChange, Item } from "./contract.ts";
-import { differing } from "./differing.ts";
+import type { AcpSessionKind, Ask, Item } from "./contract.ts";
+import { Figures } from "./figures.tsx";
+import { isStep, rowsOf } from "./groups.ts";
 import { messages } from "./messages.ts";
 import { OptionPickers } from "./option-pickers.tsx";
+import { Change, ItemRow, type QuoteAnswer, RunRow } from "./rows.tsx";
 import styles from "./session-view.module.css";
 
 export const SESSION_READ = ["agent", "folder", "items", "live"] as const;
 
 /** Nothing of a Pi session's composer belongs here: no attachments, mentions or commands of Pi's agent. */
 const NO_PARTS = [] as const;
+const NO_STEPS: readonly Item[] = [];
 
 export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof AcpSessionKind, typeof SESSION_READ>) {
 	const { agent, folder, items, live } = held.data;
@@ -23,12 +30,21 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const name = AGENT_TITLES[agent];
-	const rows = useMemo(() => {
+	const shown = useMemo(() => {
 		const known = new Set(live.items.map(({ seq }) => seq));
 		return [...items.rows.filter(({ seq }) => !known.has(seq)).toReversed(), ...live.items];
 	}, [items.rows, live.items]);
+	const rows = useMemo(() => rowsOf(shown), [shown]);
 	const busy = live.state !== "resting";
-	const scroller = useStickToEnd(rows, live.asks);
+	const composer = useRef<ComposerHandle>(null);
+	const quote = useCallback<QuoteAnswer>(
+		(key, markdown) => composer.current?.quote({ kind: "answer", key, markdown }),
+		[],
+	);
+	const last = shown.at(-1);
+	// At work with no step or answer being written: a line of its own says so.
+	const waits = busy && live.asks.length === 0 && (last === undefined || !(isStep(last) || last.status === "running"));
+	const scroller = useStickToEnd(shown, live.asks);
 
 	// The agent's settings show once it runs: opening a session one may operate starts it, once.
 	const woken = useRef(false);
@@ -40,19 +56,23 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 		void run((ctx) => operate.wake(ctx));
 	}, [operate, live.options.length, live.state, run]);
 
+	const { usage, options } = live;
 	const footer = useMemo(
 		() => (
-			<OptionPickers
-				folder={folder}
-				options={live.options}
-				pick={
-					operate === undefined
-						? undefined
-						: (option, value) => run((ctx) => operate.setOption({ option, value }, ctx))
-				}
-			/>
+			<>
+				<OptionPickers
+					folder={folder}
+					options={options}
+					pick={
+						operate === undefined
+							? undefined
+							: (option, value) => run((ctx) => operate.setOption({ option, value }, ctx))
+					}
+				/>
+				<Figures usage={usage} />
+			</>
 		),
-		[folder, live.options, operate, run],
+		[folder, options, usage, operate, run],
 	);
 
 	return (
@@ -65,14 +85,26 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 								{t("earlier")}
 							</Button>
 						) : null}
-						{rows.length === 0 && !busy ? <p className={styles.empty}>{t("empty", name)}</p> : null}
-						{rows.map((item) => (
-							<Row item={item} key={item.seq} />
-						))}
-						{busy && live.asks.length === 0 ? (
-							<output className={styles.quiet}>
-								<WorkingMark working /> {live.state === "starting" ? t("starting", name) : t("working")}
-							</output>
+						{shown.length === 0 && !busy ? <p className={styles.empty}>{t("empty", name)}</p> : null}
+						{rows.map((row, at) =>
+							row.kind === "one" ? (
+								<ItemRow item={row.item} key={row.item.seq} quote={operate === undefined ? undefined : quote} />
+							) : (
+								<RunRow
+									going={busy && at === rows.length - 1}
+									key={row.steps[0]?.seq}
+									steps={row.steps}
+									waiting=""
+								/>
+							),
+						)}
+						{waits ? (
+							<RunRow
+								going
+								key={`after-${last?.seq ?? ""}`}
+								steps={NO_STEPS}
+								waiting={live.state === "starting" ? t("starting", name) : t("working")}
+							/>
 						) : null}
 						{live.asks.map((ask) => (
 							<AskCard
@@ -96,6 +128,7 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 						draft={`geminixiang.acp/${thing}`}
 						footer={footer}
 						placeholder={t("placeholder", name)}
+						ref={composer}
 						send={(parts, _how, ctx) =>
 							operate.send({ text: parts.filter((part) => typeof part === "string").join("") }, ctx)
 						}
@@ -106,79 +139,6 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 				</TranscriptDock>
 			)}
 		</div>
-	);
-}
-
-const Row = memo(function Row({ item }: { readonly item: Item }) {
-	const { t } = useMessages(messages);
-	switch (item.kind) {
-		case "user":
-			return (
-				<div className={styles.user} data-acp-row="user">
-					{item.text}
-				</div>
-			);
-		case "agent":
-			return (
-				<div className={styles.answer} data-acp-row="agent">
-					<Markdown text={item.text} />
-					{item.status === "running" ? null : <Foot item={item} />}
-				</div>
-			);
-		case "thought":
-			return (
-				<details className={styles.step} data-acp-row="thought">
-					<summary>{t("thought")}</summary>
-					<div className={styles.detail}>{item.text}</div>
-				</details>
-			);
-		case "error":
-			return <ErrorLine text={item.text} />;
-		case "tool":
-			return (
-				<details
-					className={styles.step}
-					data-acp-row="tool"
-					data-status={item.status}
-					open={item.changes.length > 0}
-				>
-					<summary>{item.title}</summary>
-					{item.changes.map((change) => (
-						<Change change={change} key={change.path} />
-					))}
-					{item.text === "" ? null : <pre className={styles.detail}>{item.text}</pre>}
-				</details>
-			);
-	}
-});
-
-function Foot({ item }: { readonly item: Item }) {
-	const date = new Date(item.at);
-	return (
-		<div className={styles.foot}>
-			<CopyButton hierarchy="tertiary" value={item.text} />
-			<time dateTime={date.toISOString()}>
-				{date.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" })}
-			</time>
-		</div>
-	);
-}
-
-/** What changed in a file: the lines taken out, then the ones put in, those both share left out. */
-function Change({ change }: { readonly change: FileChange }) {
-	const { removed, added } = useMemo(() => differing(change), [change]);
-	return (
-		<figure className={styles.change}>
-			<figcaption>{change.path}</figcaption>
-			<pre>
-				{removed.map((line, at) => (
-					<del key={`-${at}`}>{line}</del>
-				))}
-				{added.map((line, at) => (
-					<ins key={`+${at}`}>{line}</ins>
-				))}
-			</pre>
-		</figure>
 	);
 }
 

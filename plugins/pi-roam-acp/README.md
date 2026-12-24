@@ -13,7 +13,9 @@ Claude Code and Codex need `npm`: the first session fetches a small adapter for 
 ## What it does
 
 - Uses the programs and logins you already have. It never reads or stores a login.
+- Looks and works like a Pi session: the same messages, steps, copy and quote.
 - Shows the agent's own models, thinking levels and modes below the message field.
+- Shows how full the context is, the cache hit rate and the cost there too, where the agent reports them. Codex and Antigravity report no cost.
 - Asks you before the agent edits or runs something, as the agent's own mode decides.
 - Keeps working when you close the page. The result is there when you come back.
 - Lets Pi hand work over: ask it to "have Codex review this folder".
@@ -37,6 +39,8 @@ See [Develop](../../README.md#develop) for setup.
 | `runs.ts`                             | All agents at work, independent of any page       |
 | `store.ts`, `server.ts`               | What is kept, and who may do what                 |
 | `session-*.tsx`, `option-pickers.tsx` | The page                                          |
+| `rows.tsx`, `groups.ts`               | The transcript's rows                             |
+| `figures.tsx`, `usage.ts`             | The figures below the message field               |
 | `worker.ts`                           | Pi's tools                                        |
 
 `npm test` runs against a stand-in agent, so it needs no login. `test/server.test.ts` needs the packages of an installed Pi Roam: with the ones from npm, the test server can't build plugins that use a built-in plugin's contract.

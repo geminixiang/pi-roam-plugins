@@ -1,0 +1,191 @@
+/* The figures below the composer and their details: a Pi session's look, from Elanor's tokens. */
+.figures {
+	--reach: var(--semantic-dimension-space-control-padding-inline-small);
+
+	display: flex;
+	flex: none;
+	align-items: baseline;
+	margin-inline-start: auto;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+	font-variant-numeric: tabular-nums;
+}
+
+.figures:empty {
+	display: none;
+}
+
+.figure {
+	position: relative;
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--semantic-dimension-space-control-gap-large);
+	padding: var(--semantic-dimension-space-control-padding-block-small) var(--reach);
+	border: 0;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-ghost-neutral);
+	color: inherit;
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color var(--semantic-transition-feedback);
+}
+
+/* A finger's target around a small figure. */
+.figure::after {
+	content: "";
+	position: absolute;
+	inset-block: calc(-1 * var(--semantic-dimension-space-control-padding-block-small));
+	inset-inline: 0;
+}
+
+@media (hover: hover) {
+	.figure:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
+}
+
+.figure:active,
+.figure[data-popup-open] {
+	background: var(--semantic-color-background-fill-ghost-neutral-active);
+}
+
+.figure:focus-visible {
+	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-ring);
+}
+
+.meter {
+	display: inline-flex;
+	align-self: center;
+}
+
+.track {
+	display: block;
+	inline-size: var(--semantic-dimension-size-x-large);
+	block-size: var(--semantic-dimension-size-xxx-small);
+}
+
+.track > span {
+	display: block;
+	block-size: 100%;
+}
+
+.calm {
+	background: var(--semantic-color-background-fill-primary);
+}
+
+/* A narrow composer, at the width a Pi session's changes: the meter alone, the cache in the context's detail. */
+@container (inline-size <= 40rem) {
+	.figures {
+		--reach: calc(var(--semantic-dimension-space-gap-small) / 2);
+	}
+
+	.figure[data-figure="context"] {
+		align-self: stretch;
+	}
+
+	.figure[data-figure="context"] .value,
+	.figure[data-figure="cache"] {
+		display: none;
+	}
+}
+
+.whenNarrow {
+	display: none;
+	margin-block-start: var(--semantic-dimension-space-gap-large);
+}
+
+/* The popup stands outside the composer's container: the page's width tells. */
+@media (width < 48rem) {
+	.whenNarrow:not(:empty) {
+		display: block;
+	}
+}
+
+.unseen {
+	position: absolute;
+	clip-path: inset(50%);
+}
+
+.detail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 15rem;
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+}
+
+.detail > header {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-heading-app-6);
+}
+
+.detail > header > strong {
+	font: inherit;
+}
+
+.detail [data-part="used"] {
+	--part: var(--semantic-color-background-fill-primary);
+}
+
+.detail [data-part="read"] {
+	--part: var(--semantic-color-background-fill-data-viz-100);
+}
+
+.detail [data-part="written"] {
+	--part: var(--semantic-color-background-fill-data-viz-400);
+}
+
+.detail [data-part="input"] {
+	--part: var(--semantic-color-background-fill-data-viz-200);
+}
+
+.bar {
+	display: flex;
+	gap: var(--semantic-dimension-space-gap-xx-small);
+	block-size: var(--semantic-dimension-size-xxx-small);
+	overflow: hidden;
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--semantic-color-background-fill-secondary);
+}
+
+.bar > span {
+	flex-basis: 0;
+	min-inline-size: 2px;
+	background: var(--part);
+}
+
+.detail dl {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-x-small);
+	margin: 0;
+}
+
+.detail dl > div,
+.detail dt {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.detail dt {
+	flex: 1;
+	color: var(--semantic-color-text-secondary);
+}
+
+.detail dd {
+	margin: 0;
+}
+
+.detail [data-part] > dt::before {
+	content: "";
+	inline-size: var(--semantic-dimension-size-xx-small);
+	block-size: var(--semantic-dimension-size-xx-small);
+	border-radius: var(--semantic-dimension-radius-full);
+	background: var(--part);
+}

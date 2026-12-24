@@ -4,6 +4,7 @@
 import {
 	arr,
 	bool,
+	Caller,
 	editor,
 	EpochMs,
 	type IdOf,
@@ -32,6 +33,14 @@ export type AgentName = Static<typeof AgentName>;
 export const FileChange = obj({ path: str(), before: str(), after: str() });
 export type FileChange = Static<typeof FileChange>;
 
+/** Who sent a message, and their name then. */
+export const Sender = obj({ by: Caller, name: str() });
+export type Sender = Static<typeof Sender>;
+
+/** What a tool call does, as far as the page tells calls apart. */
+export const ToolKind = oneOf("read", "edit", "run", "search", "other");
+export type ToolKind = Static<typeof ToolKind>;
+
 /** One row of the transcript. `seq` orders a session's rows; a tool's `title` says what it does. */
 export const Item = obj({
 	seq: int({ min: 0 }),
@@ -41,6 +50,10 @@ export const Item = obj({
 	status: oneOf("running", "done", "failed"),
 	changes: arr(FileChange),
 	at: EpochMs,
+	/** A message's sender. */
+	from: opt(Sender),
+	/** What a tool's call does. */
+	tool: opt(ToolKind),
 });
 export type Item = Static<typeof Item>;
 
@@ -63,6 +76,27 @@ export const Option = obj({
 });
 export type Option = Static<typeof Option>;
 
+/** Tokens of a prompt by where they came from, and of the answer. */
+const Tokens = obj({ input: num(), read: num(), written: num(), output: num() });
+export type Tokens = Static<typeof Tokens>;
+
+/**
+ * What a session used, as its agent says: how full its context is (`size` 0: not said), the last turn's tokens, the
+ * conversation's, and what it cost in dollars (absent: the agent names no price).
+ */
+export const Usage = obj({
+	used: num(),
+	size: num(),
+	last: Tokens,
+	total: Tokens,
+	cost: opt(num()),
+	lastCost: opt(num()),
+});
+export type Usage = Static<typeof Usage>;
+
+const NO_TOKENS: Tokens = { input: 0, read: 0, written: 0, output: 0 };
+export const NO_USAGE: Usage = { used: 0, size: 0, last: NO_TOKENS, total: NO_TOKENS };
+
 /** What a session is doing now. Kept in memory: rows join the stored list (`items`) once they are finished. */
 export const Live = obj({
 	state: oneOf("resting", "starting", "working", "asking"),
@@ -70,12 +104,11 @@ export const Live = obj({
 	items: arr(Item),
 	asks: arr(Ask),
 	options: arr(Option),
-	used: num(),
-	size: num(),
+	usage: Usage,
 });
 export type Live = Static<typeof Live>;
 
-export const RESTING: Live = { state: "resting", error: "", items: [], asks: [], options: [], used: 0, size: 0 };
+export const RESTING: Live = { state: "resting", error: "", items: [], asks: [], options: [], usage: NO_USAGE };
 
 /** What a make takes: the agent, its folder on This device, and a first message to start it with. */
 export const AcpSessionInput = obj({
@@ -88,7 +121,7 @@ export type AcpSessionInput = Static<typeof AcpSessionInput>;
 export const SessionView = acpPlugin.view("session");
 
 export const AcpSessionKind = acpPlugin.thing("session", {
-	version: 1,
+	version: 2,
 	make: { atLeast: editor },
 	state: { agent: AgentName, folder: str(), items: listOf(Item), live: Live },
 	methods: {

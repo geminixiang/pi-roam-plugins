@@ -8,13 +8,14 @@ import {
 	map,
 	method,
 	obj,
+	opt,
 	type PiRoamPrincipal,
 	reportError,
 	str,
 } from "@earendil-works/pi-roam/v1";
 import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { AgentRun } from "./agent-run.ts";
-import { AcpSessionId, Live } from "./contract.ts";
+import { AcpSessionId, Live, NO_USAGE, Sender } from "./contract.ts";
 import { acpPlugin } from "./plugin.ts";
 import { programOf } from "./programs.ts";
 import { AcpStore } from "./store.ts";
@@ -22,12 +23,12 @@ import { AcpStore } from "./store.ts";
 const Of = { session: AcpSessionId };
 
 export const AcpRuns = acpPlugin.local("runs", {
-	version: 1,
+	version: 2,
 	params: {},
 	members: {
 		/** What each session that ran since the server started shows now, by its id. */
 		live: map(Live),
-		send: method(obj({ ...Of, text: str() })),
+		send: method(obj({ ...Of, text: str(), from: opt(Sender) })),
 		stop: method(obj(Of)),
 		answer: method(obj({ ...Of, ask: str(), answer: str() })),
 		setOption: method(obj({ ...Of, option: str(), value: str() })),
@@ -54,7 +55,7 @@ export function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
 			const known = runs.get(session);
 			if (known !== undefined) return known;
 			const made = (async () => {
-				const { row, nextSeq } = await store.read({ session }, BACKGROUND_CONTEXT);
+				const { row, nextSeq, usage } = await store.read({ session }, BACKGROUND_CONTEXT);
 				if (row === undefined) throw invalid("args", `acp: no session ${session}`);
 				const { dataDir } = runtime.value;
 				return new AgentRun({
@@ -62,11 +63,12 @@ export function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
 					folder: row.folder,
 					resume: row.agentSession === "" ? undefined : row.agentSession,
 					nextSeq,
+					usage: usage ?? NO_USAGE,
 					now: epochNow,
 					changed: (now) => {
 						if (!ended) live.set({ ...live.value, [session]: now });
 					},
-					finished: (items) => store.add({ session, items: [...items] }, BACKGROUND_CONTEXT),
+					finished: (items, now) => store.add({ session, items: [...items], usage: now }, BACKGROUND_CONTEXT),
 					started: (agentSession) =>
 						later("keeping the agent's session", store.started({ session, agentSession }, BACKGROUND_CONTEXT)),
 				});
@@ -78,8 +80,8 @@ export function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
 		return {
 			// Cast: read-only here; Chord's map takes it as it is.
 			live: self.derive([live], ([by]) => by as Record<string, Live>),
-			send: async ({ session, text }) => {
-				await said((await runOf(session)).send(text));
+			send: async ({ session, text, from }) => {
+				await said((await runOf(session)).send(text, from));
 				return null;
 			},
 			stop: async ({ session }) => {

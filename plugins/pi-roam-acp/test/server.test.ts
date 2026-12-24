@@ -86,6 +86,7 @@ it("finishes a turn nobody watches", async () => {
 			rows.map(({ text }) => text),
 			["Hello from the agent", "slow"],
 		);
+		assert.equal(rows[1]?.from?.name, "Ann");
 		assert.equal(ref.live!.value.error, "");
 	});
 });

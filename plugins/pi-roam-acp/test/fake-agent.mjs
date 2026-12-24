@@ -26,6 +26,23 @@ const answers = {
 		const { text } = prompt[0];
 		stopped = false;
 		if (text === "die") process.exit(1);
+		if (text.startsWith("spend")) {
+			const amount = Number(text.split(" ")[1]);
+			update(sessionId, {
+				sessionUpdate: "usage_update",
+				used: 900,
+				size: 1000,
+				cost: { amount, currency: "USD" },
+			});
+			const usage = {
+				inputTokens: 10,
+				cachedReadTokens: 80,
+				cachedWriteTokens: 10,
+				outputTokens: 5,
+				totalTokens: 105,
+			};
+			return { stopReason: "end_turn", usage };
+		}
 		if (text === "edit") {
 			const toolCall = { toolCallId: "t1", title: "Edit a.txt" };
 			update(sessionId, { sessionUpdate: "tool_call", ...toolCall, status: "pending" });

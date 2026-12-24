@@ -17,7 +17,7 @@ import {
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { OneThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
-import { AcpSessionKind, RESTING } from "./contract.ts";
+import { AcpSessionKind, RESTING, type Sender } from "./contract.ts";
 import { acpPlugin } from "./plugin.ts";
 import { AcpRuns, serveRuns } from "./runs.ts";
 import { AcpStore, serveStore } from "./store.ts";
@@ -49,7 +49,7 @@ export default defineFacet((host) => {
 				live: () => self.derive([runs.live], ([by]) => by[thing] ?? RESTING),
 				send: async ({ text }, ctx) => {
 					await mayRun(ctx);
-					return runs.send({ session: thing, text }, ctx);
+					return runs.send({ session: thing, text, from: senderOf(caller, ctx.principal) }, ctx);
 				},
 				stop: (ctx) => runs.stop({ session: thing }, ctx),
 				answer: async (args, ctx) => {
@@ -73,12 +73,14 @@ export default defineFacet((host) => {
 			const folder = await folderAt(input.folder);
 			await (await ctx.get(AcpStore, {})).make({ session: thing, agent: input.agent, folder }, ctx);
 		},
-		made: async ({ thing, input }, ctx) => {
+		made: async ({ thing, input, by }, ctx) => {
 			if (input.message === undefined || input.message.trim() === "") return;
 			const store = await ctx.get(AcpStore, {});
 			// Run again after a failure: the first message goes once.
 			if ((await store.read({ session: thing }, ctx)).nextSeq > 0) return;
-			await (await ctx.get(AcpRuns, {})).send({ session: thing, text: input.message }, ctx);
+			await (
+				await ctx.get(AcpRuns, {})
+			).send({ session: thing, text: input.message, ...(isCaller(by) ? { from: { by, name: "Pi" } } : {}) }, ctx);
 		},
 		deleted: async (thing, ctx) => {
 			await (await ctx.get(AcpRuns, {})).close({ session: thing }, ctx);
@@ -86,6 +88,11 @@ export default defineFacet((host) => {
 		},
 	});
 });
+
+/** Who sends: a person by the name they are signed in with, a session's agent as Pi. */
+function senderOf(by: Caller, principal: PiRoamPrincipal | undefined): Sender {
+	return { by, name: principal?.kind === "person" ? principal.name : "Pi" };
+}
 
 const isCaller = (by: unknown): by is Caller => checkValue(Caller, by) === undefined;
 

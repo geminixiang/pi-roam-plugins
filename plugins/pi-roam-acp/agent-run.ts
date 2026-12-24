@@ -3,7 +3,7 @@
 // the agent ends it, whoever is watching.
 import { type ChildProcess, spawn } from "node:child_process";
 import { Readable, Writable } from "node:stream";
-import { type ClientConnection, client, methods, ndJsonStream } from "@agentclientprotocol/sdk";
+import { type ClientConnection, client, methods, ndJsonStream } from "@agentclientprotocol/sdk/unstable";
 import type {
 	NewSessionRequest,
 	RequestPermissionRequest,
@@ -12,8 +12,19 @@ import type {
 	SessionUpdate,
 	ToolCallContent,
 	ToolCallUpdate,
-} from "@agentclientprotocol/sdk";
-import { type Ask, type FileChange, type Item, type Live, type Option, RESTING } from "./contract.ts";
+} from "@agentclientprotocol/sdk/unstable";
+import {
+	type Ask,
+	type FileChange,
+	type Item,
+	type Live,
+	type Option,
+	RESTING,
+	type Sender,
+	type Tokens,
+	type ToolKind,
+	type Usage,
+} from "./contract.ts";
 import type { Program } from "./programs.ts";
 
 export type RunHost = {
@@ -24,7 +35,10 @@ export type RunHost = {
 	readonly nextSeq: number;
 	readonly now: () => Item["at"];
 	readonly changed: (live: Live) => void;
-	readonly finished: (items: readonly Item[]) => Promise<unknown>;
+	/** What the session used before. */
+	readonly usage: Usage;
+	/** A turn ended: its rows, and what the session used by then. */
+	readonly finished: (items: readonly Item[], usage: Usage) => Promise<unknown>;
 	readonly started: (agentSession: string) => void;
 	readonly idleMs?: number;
 };
@@ -37,7 +51,9 @@ const TEXT_MAX = 200_000;
 
 export class AgentRun {
 	#host: RunHost;
-	#live: Live = RESTING;
+	#live: Live;
+	/** What the agent's own running price was last, to tell a price that goes on from one that starts anew. */
+	#priced = 0;
 	#seq: number;
 	#resume: string | undefined;
 	#child: ChildProcess | undefined;
@@ -54,6 +70,7 @@ export class AgentRun {
 
 	constructor(host: RunHost) {
 		this.#host = host;
+		this.#live = { ...RESTING, usage: host.usage };
 		this.#seq = host.nextSeq;
 		this.#resume = host.resume;
 	}
@@ -69,24 +86,32 @@ export class AgentRun {
 	}
 
 	/** Hands `text` to the agent. Resolves once it is on its way; the turn goes on by itself. */
-	async send(text: string): Promise<void> {
+	async send(text: string, from?: Sender): Promise<void> {
 		if (this.#live.state === "working" || this.#live.state === "asking" || this.#live.state === "starting")
 			throw new Error("The agent is still working. Stop it or wait for it to finish.");
 		clearTimeout(this.#idle);
-		this.#add({ kind: "user", text, status: "done" });
+		this.#add({ kind: "user", text, status: "done", ...(from === undefined ? {} : { from }) });
 		this.#show({ state: "starting", error: "" });
 		void this.#turn(text);
 	}
 
 	async #turn(text: string): Promise<void> {
 		let error = "";
+		const costBefore = this.#live.usage.cost ?? 0;
 		try {
 			const connection = await this.#connect();
 			this.#show({ state: "working" });
-			await connection.agent.request(methods.agent.session.prompt, {
+			const { usage } = await connection.agent.request(methods.agent.session.prompt, {
 				sessionId: this.#session,
 				prompt: [{ type: "text", text }],
 			});
+			if (usage != null)
+				this.#spent({
+					input: usage.inputTokens,
+					read: usage.cachedReadTokens ?? 0,
+					written: usage.cachedWriteTokens ?? 0,
+					output: usage.outputTokens,
+				});
 		} catch (caught) {
 			error = this.#closed ? "" : wordsOf(caught, this.#stderr);
 		}
@@ -98,9 +123,12 @@ export class AgentRun {
 			item.status === "running" ? { ...item, status: "done" as const } : item,
 		);
 		this.#tools.clear();
+		const { usage } = this.#live;
+		if (usage.cost !== undefined)
+			this.#later({ usage: { ...usage, lastCost: Math.max(usage.cost - costBefore, 0) } });
 		// The rows are stored before they leave `live`, so a page never sees a moment without them.
 		try {
-			await this.#host.finished(items);
+			await this.#host.finished(items, this.#live.usage);
 		} catch (caught) {
 			error ||= wordsOf(caught, "");
 		}
@@ -176,6 +204,7 @@ export class AgentRun {
 		const { file, args, env } = await this.#host.program();
 		if (this.#closed) throw new Error("The session was closed.");
 		this.#stderr = "";
+		this.#priced = 0;
 		const child = spawn(file, [...args], { cwd: this.#host.folder, env, stdio: ["pipe", "pipe", "pipe"] });
 		this.#child = child;
 		child.stderr.on("data", (data: Buffer) => {
@@ -277,10 +306,42 @@ export class AgentRun {
 				this.#show({ options: optionsOf(update.configOptions) });
 				return;
 			case "usage_update":
-				this.#later({ used: update.used, size: update.size });
+				this.#used(update.used, update.size, update.cost ?? undefined);
 				return;
 			default:
 		}
+	}
+
+	/** An agent just started says 0 used: what it used before stands until it counts. */
+	#used(used: number, size: number, cost: { readonly amount: number; readonly currency: string } | undefined): void {
+		const usage = { ...this.#live.usage, size, ...(used > 0 ? { used } : {}) };
+		if (cost?.currency === "USD") {
+			// The agent's price is its running total; started again, some begin at 0: then it adds to what was spent.
+			const before = usage.cost ?? 0;
+			usage.cost =
+				this.#priced === 0 && cost.amount >= before
+					? cost.amount
+					: before + cost.amount - (cost.amount >= this.#priced ? this.#priced : 0);
+			this.#priced = cost.amount;
+		}
+		this.#later({ usage });
+	}
+
+	#spent(last: Tokens): void {
+		const { usage } = this.#live;
+		const { total } = usage;
+		this.#later({
+			usage: {
+				...usage,
+				last,
+				total: {
+					input: total.input + last.input,
+					read: total.read + last.read,
+					written: total.written + last.written,
+					output: total.output + last.output,
+				},
+			},
+		});
 	}
 
 	/** Text joins the row it goes on with; anything else in between starts a new one. */
@@ -303,6 +364,7 @@ export class AgentRun {
 			text: call.content == null ? (before?.text ?? "") : textOf(call.content),
 			changes: call.content == null ? (before?.changes ?? []) : changesOf(call.content),
 			status: call.status == null ? (before?.status ?? status) : status,
+			tool: call.kind == null ? (before?.tool ?? "other") : toolOf(call.kind),
 		} as const;
 		if (before === undefined) {
 			this.#tools.set(call.toolCallId, this.#seq);
@@ -346,6 +408,22 @@ function optionsOf(options: readonly SessionConfigOption[] | null | undefined): 
 					},
 				],
 	);
+}
+
+function toolOf(kind: string): ToolKind {
+	switch (kind) {
+		case "read":
+		case "search":
+			return kind;
+		case "edit":
+		case "delete":
+		case "move":
+			return "edit";
+		case "execute":
+			return "run";
+		default:
+			return "other";
+	}
 }
 
 const textOf = (content: readonly ToolCallContent[]): string =>
