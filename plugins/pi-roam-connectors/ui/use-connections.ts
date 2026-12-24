@@ -9,14 +9,23 @@ const SERVER = ["status", "tools", "transport"] as const;
 
 export type Connection = {
 	readonly thing: ThingId;
+	readonly name: string;
 	readonly server: Held<typeof McpServerKind.contract, typeof SERVER>;
 };
 export type Connections = {
 	readonly pi: WorkspaceId;
 	readonly mayAdd: boolean;
 	readonly of: (service: Service) => Connection | undefined;
+	readonly own: readonly Connection[];
 	readonly connected: number;
 };
+
+const LISTED = new Set(SERVICES.map(({ url }) => addressOf(url)));
+
+export function httpAddressOf({ server }: Connection): string | undefined {
+	const { transport } = server.data;
+	return transport?.kind === "http" && URL.canParse(transport.url) ? addressOf(transport.url) : undefined;
+}
 
 export function useConnections(): Connections | undefined {
 	const place = useWorkspace(PI_WORKSPACE, INFO);
@@ -37,16 +46,18 @@ function useServers(pi: WorkspaceId | undefined, mayAdd: boolean): Connections |
 	return useMemo(() => {
 		if (pi === undefined || rows === undefined || holds.some(({ kind }) => kind === "loading")) return undefined;
 		const servers = new Map<string, Connection>();
+		const own: Connection[] = [];
 		for (const [at, hold] of holds.entries()) {
-			const thing = rows[at]?.thing;
-			if (hold.kind !== "ready" || thing === undefined) continue;
-			const { transport } = hold.held.data;
-			if (transport?.kind !== "http" || !URL.canParse(transport.url)) continue;
-			const address = addressOf(transport.url);
-			if (!servers.has(address)) servers.set(address, { thing, server: hold.held });
+			const row = rows[at];
+			if (hold.kind !== "ready" || row === undefined) continue;
+			const connection = { thing: row.thing, name: row.name, server: hold.held };
+			const address = httpAddressOf(connection);
+			if (address !== undefined && LISTED.has(address) && !servers.has(address)) servers.set(address, connection);
+			else own.push(connection);
 		}
 		const of = (service: Service) => servers.get(addressOf(service.url));
-		const connected = SERVICES.filter((service) => of(service)?.server.data.status.kind === "connected").length;
-		return { pi, mayAdd, of, connected };
+		const all = [...servers.values(), ...own];
+		const connected = all.filter(({ server }) => server.data.status.kind === "connected").length;
+		return { pi, mayAdd, of, own, connected };
 	}, [holds, mayAdd, pi, rows]);
 }

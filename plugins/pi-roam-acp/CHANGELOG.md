@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.3]
+
+- Adding an agent no longer empties the page (React error 185).
+
 ## [0.4.2]
 
 - Stopping an agent while it starts really stops it.

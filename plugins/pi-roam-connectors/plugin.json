@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "geminixiang.connectors",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"title": "Connectors",
 	"description": "Connect Notion, Linear, Sentry and other services from cards, over their official MCP servers.",
 	"icon": "plug_connect",

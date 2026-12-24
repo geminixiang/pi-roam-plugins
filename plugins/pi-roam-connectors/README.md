@@ -14,6 +14,7 @@ Pi's own models can then use the service in every session.
 
 - Only servers run by the service itself are listed. Add any other with **Another MCP server** at the end of the list.
 - Pi Roam keeps the sign-in. This plugin never sees it.
+- Servers you added yourself stand at the top, with their status and **Sign in**.
 - **Manage** opens the server's Settings: its tools, sign out, remove.
 - ACP agents (Claude Code, Codex, Antigravity) don't get these tools.
 - Figma, GitHub, Slack, Asana and HubSpot run official servers too, but Pi Roam can't sign in there by itself, so they aren't listed.

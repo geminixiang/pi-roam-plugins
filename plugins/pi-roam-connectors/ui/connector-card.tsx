@@ -5,6 +5,7 @@ import { McpServerKind } from "@earendil-works/pi-roam/v1/mcp";
 import {
 	CheckIcon,
 	ErrorLine,
+	PlugConnectIcon,
 	useAction,
 	useLinks,
 	useMakeIn,
@@ -12,43 +13,84 @@ import {
 	useMessageText,
 } from "@earendil-works/pi-roam/v1/web";
 import { SignInForm } from "@earendil-works/pi-roam/v1/web/auth";
-import { useMemo } from "react";
+import { type ReactNode, useMemo } from "react";
 import type { Service } from "../catalog/services.ts";
 import { messages } from "../i18n/messages.ts";
 import styles from "./connectors.module.css";
 import { ServiceLogo } from "./service-logo.tsx";
-import type { Connection } from "./use-connections.ts";
+import { type Connection, httpAddressOf } from "./use-connections.ts";
 
 const MCP_SIGN_IN = flowOf(McpServerKind);
 const LOCAL_PAGE_METHODS = ["oauth"] as const;
 
-type CardProps = {
-	readonly service: Service;
-	readonly pi: WorkspaceId;
-	readonly connection: Connection | undefined;
-	readonly mayAdd: boolean;
-};
+type ServiceProps = { readonly service: Service; readonly pi: WorkspaceId; readonly mayAdd: boolean };
 
-export function ConnectorCard({ service, pi, connection, mayAdd }: CardProps) {
+export function ServiceCard({
+	service,
+	pi,
+	mayAdd,
+	connection,
+}: ServiceProps & { readonly connection: Connection | undefined }) {
 	const { t } = useMessages(messages);
-	const status = connection?.server.data.status.kind;
 	return (
-		<li className={styles.card} data-connector={service.id} data-status={status ?? "none"}>
-			<ServiceLogo service={service.id} />
-			<div className={styles.words}>
-				<strong>{service.name}</strong>
-				<span>{t(service.id)}</span>
-			</div>
+		<Card
+			id={service.id}
+			logo={<ServiceLogo service={service.id} />}
+			name={service.name}
+			note={t(service.id)}
+			status={connection?.server.data.status.kind}
+		>
 			{connection === undefined ? (
 				<Connect mayAdd={mayAdd} pi={pi} service={service} />
 			) : (
-				<Connected pi={pi} service={service} server={connection.server} thing={connection.thing} />
+				<Connected connection={connection} pi={pi} />
 			)}
+		</Card>
+	);
+}
+
+export function OwnServerCard({ connection, pi }: { readonly connection: Connection; readonly pi: WorkspaceId }) {
+	return (
+		<Card
+			id={connection.thing}
+			logo={<PlugConnectIcon className={styles.logo} />}
+			name={connection.name}
+			note={httpAddressOf(connection) ?? "MCP"}
+			status={connection.server.data.status.kind}
+		>
+			<Connected connection={connection} pi={pi} />
+		</Card>
+	);
+}
+
+function Card({
+	id,
+	logo,
+	name,
+	note,
+	status,
+	children,
+}: {
+	readonly id: string;
+	readonly logo: ReactNode;
+	readonly name: string;
+	readonly note: string;
+	readonly status: string | undefined;
+	readonly children: ReactNode;
+}) {
+	return (
+		<li className={styles.card} data-connector={id} data-status={status ?? "none"}>
+			{logo}
+			<div className={styles.words}>
+				<strong>{name}</strong>
+				<span>{note}</span>
+			</div>
+			{children}
 		</li>
 	);
 }
 
-function Connect({ service, pi, mayAdd }: Omit<CardProps, "connection">) {
+function Connect({ service, pi, mayAdd }: ServiceProps) {
 	const { t } = useMessages(messages);
 	const makeIn = useMakeIn();
 	const action = useAction(undefined);
@@ -78,17 +120,8 @@ function Connect({ service, pi, mayAdd }: Omit<CardProps, "connection">) {
 	);
 }
 
-function Connected({
-	service,
-	pi,
-	thing,
-	server,
-}: {
-	readonly service: Service;
-	readonly pi: WorkspaceId;
-	readonly thing: ThingId;
-	readonly server: Connection["server"];
-}) {
+function Connected({ connection, pi }: { readonly connection: Connection; readonly pi: WorkspaceId }) {
+	const { thing, name, server } = connection;
 	const { t } = useMessages(messages);
 	const text = useMessageText();
 	const links = useLinks();
@@ -116,7 +149,7 @@ function Connected({
 						{t("failed")} · {text(status.problem.message)}
 					</span>
 				) : (
-					<SignIn name={service.name} server={server} thing={thing} />
+					<SignIn name={name} server={server} thing={thing} />
 				)}
 			</div>
 		</>

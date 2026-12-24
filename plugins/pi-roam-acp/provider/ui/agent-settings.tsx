@@ -35,13 +35,14 @@ export function useAdded(workspace: WorkspaceId): readonly AddedAgent[] | undefi
 	const rows = list.kind === "ready" ? list.rows : undefined;
 	const params = useMemo(() => (rows ?? []).map(({ thing }) => ({ workspace, thing })), [rows, workspace]);
 	const holds = useHeldEach(CodingAgentKind.contract, params, AGENT);
-	if (rows === undefined || holds.some(({ kind }) => kind === "loading")) return undefined;
-	return holds.flatMap((hold, at) => {
-		const row = rows[at];
-		if (hold.kind !== "ready" || row === undefined) return [];
-
-		return [{ thing: row.thing as unknown as CodingAgentId, agent: hold.held.data.agent }];
-	});
+	return useMemo(() => {
+		if (rows === undefined || holds.some(({ kind }) => kind === "loading")) return undefined;
+		return holds.flatMap((hold, at) => {
+			const row = rows[at];
+			if (hold.kind !== "ready" || row === undefined) return [];
+			return [{ thing: row.thing as unknown as CodingAgentId, agent: hold.held.data.agent }];
+		});
+	}, [holds, rows]);
 }
 
 let asked: AgentName | undefined;
@@ -52,6 +53,7 @@ export const askFor = (agent: AgentName): void => {
 export function AgentMake({ workspace, onState, blocked }: MakeProps<InputOf<typeof CodingAgentKind>>) {
 	const { t } = useMessages(messages);
 	const there = useAdded(workspace);
+	const loaded = there !== undefined;
 	const added = useMemo(() => there?.map((one) => one.agent) ?? NONE, [there]);
 	const [picked, setPicked] = useState(asked);
 	useEffect(() => {
@@ -62,11 +64,11 @@ export function AgentMake({ workspace, onState, blocked }: MakeProps<InputOf<typ
 	const again = added.filter((name) => name === agent).length;
 	const title = AGENT_TITLES[agent];
 	const name = again === 0 ? title : `${title} ${again + 1}`;
-	useMakeState(
-		onState,
-		() => (there === undefined ? { kind: "missing", line: "" } : { kind: "ready", name, input: { agent } }),
-		[there, agent, name],
-	);
+	useMakeState(onState, () => (loaded ? { kind: "ready", name, input: { agent } } : { kind: "waiting" }), [
+		loaded,
+		agent,
+		name,
+	]);
 	return (
 		<div inert={blocked}>
 			<RowNote>{t("makeIntro")}</RowNote>

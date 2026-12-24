@@ -9,3 +9,8 @@
 - After an edit of a `package.json`: `npm install --ignore-scripts`, apply, then restart Pi. Say so to the person.
 - Never change a released contract or stored schema in place. Give it a new version with `evolve` or `evolveTable`. `contract-stability.test.ts` and `store.test.ts` hold the released ones.
 - Before asking anyone to apply: on a temporary Pi (`pi-roam start --dir /tmp/...`), start with the released version and an agent in use, update in place, then send a message without a restart. Starting with the new version proves nothing.
+
+## Changing a page
+
+- React compares hook dependencies by identity. Never put an array, object or function made during render in them: memoize it, or depend on a plain value such as `loaded`.
+- Types and unit tests don't draw anything. After a change to a page, open every screen it touches on a temporary Pi, forms included, and do what a person does there.
