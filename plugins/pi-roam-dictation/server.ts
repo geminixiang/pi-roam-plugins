@@ -51,6 +51,7 @@ export default defineFacet((host) => {
 			percent: self.derive([percent], ([now]) => now),
 			check: async () => {
 				await look();
+				if (recognizer.value === "ready") whisper.value.warm();
 				return null;
 			},
 			download: async () => {
@@ -75,10 +76,8 @@ export default defineFacet((host) => {
 				return null;
 			},
 			hear: async ({ audio, vocabulary }) => {
-				const text = await whisper.value.transcribe(
-					wavOf(Buffer.from(audio, "base64"), RATE),
-					promptOf(vocabulary),
-				);
+				const pcm = Buffer.from(audio, "base64");
+				const text = await whisper.value.transcribe(wavOf(pcm, RATE), pcm.length / 2 / RATE, promptOf(vocabulary));
 				return { text: written(text) };
 			},
 		};

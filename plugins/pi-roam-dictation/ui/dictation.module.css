@@ -25,6 +25,14 @@
 	background: var(--semantic-color-text-warning, #c98a1b);
 }
 
+.preview {
+	inline-size: 100%;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-primary);
+	overflow-wrap: anywhere;
+	text-align: start;
+}
+
 .trouble {
 	color: var(--semantic-color-text-negative);
 	font: var(--semantic-typography-ui-secondary);

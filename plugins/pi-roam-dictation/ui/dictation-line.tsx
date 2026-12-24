@@ -5,10 +5,15 @@ import { useDictating } from "./dictating.ts";
 import styles from "./dictation.module.css";
 import { composerOf } from "./microphone-button.tsx";
 
-export function DictationTrouble({ where }: ComposerButtonProps) {
+export function DictationLine({ where }: ComposerButtonProps) {
 	const { t } = useMessages(messages);
-	const { problem } = useDictating(composerOf(where));
-	if (problem === undefined) return null;
+	const { problem, preview } = useDictating(composerOf(where));
+	if (problem === undefined)
+		return preview === "" ? null : (
+			<span className={styles.preview} data-dictation-preview="">
+				{preview}
+			</span>
+		);
 	return (
 		<span className={styles.trouble} data-dictation-trouble={problem.kind} role="alert">
 			{problem.kind === "lost" ? `${t("lost")} ${problem.why}` : t(problem.kind)}

@@ -8,6 +8,16 @@ const IDLE_MS = 10 * 60_000;
 const START_MS = 60_000;
 const ANSWER_MS = 60_000;
 
+const WHOLE_CONTEXT = 1_500;
+const CONTEXT_PER_SECOND = 50;
+const SHORT_SECONDS = 3;
+const SPARE_SECONDS = 3;
+
+export const contextFor = (seconds: number) =>
+	seconds < SHORT_SECONDS
+		? WHOLE_CONTEXT
+		: Math.min(WHOLE_CONTEXT, Math.ceil((seconds + SPARE_SECONDS) * CONTEXT_PER_SECOND));
+
 type Running = { readonly address: string; readonly process: ChildProcess };
 
 export async function whisperProgram(): Promise<string | undefined> {
@@ -35,7 +45,18 @@ export class Whisper {
 		this.#model = model;
 	}
 
-	async transcribe(wav: Buffer, prompt: string): Promise<string> {
+	warm(): void {
+		clearTimeout(this.#idle);
+		(this.#running ??= this.#start()).catch(() => {});
+		if (this.#busy === 0) this.#rest();
+	}
+
+	#rest(): void {
+		clearTimeout(this.#idle);
+		this.#idle = setTimeout(() => this.stop(), IDLE_MS).unref();
+	}
+
+	async transcribe(wav: Buffer, seconds: number, prompt: string): Promise<string> {
 		clearTimeout(this.#idle);
 		this.#busy++;
 		try {
@@ -44,6 +65,7 @@ export class Whisper {
 			form.set("file", new Blob([new Uint8Array(wav)]), "speech.wav");
 			form.set("response_format", "json");
 			form.set("temperature", "0");
+			form.set("audio_ctx", String(contextFor(seconds)));
 			if (prompt !== "") form.set("prompt", prompt);
 			const answer = await fetch(address, { method: "POST", body: form, signal: AbortSignal.timeout(ANSWER_MS) });
 			const said: unknown = await answer.json();
@@ -58,7 +80,7 @@ export class Whisper {
 			return said.text;
 		} finally {
 			this.#busy--;
-			if (this.#busy === 0) this.#idle = setTimeout(() => this.stop(), IDLE_MS).unref();
+			if (this.#busy === 0) this.#rest();
 		}
 	}
 

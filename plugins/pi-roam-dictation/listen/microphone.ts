@@ -1,13 +1,13 @@
-import { type Heard, resampled, Sentences } from "./sentences.ts";
+import { type Heard, resampled, type Sentence, Sentences } from "./sentences.ts";
 
 export type Trouble = "refused" | "noMicrophone" | "notHere";
 export type Listening = { readonly stop: () => void };
 
-const BLOCK = 4_096;
+const BLOCK = 2_048;
 
 export async function listen(
-	onHeard: (heard: Heard) => void,
-	onSentence: (samples: Float32Array) => void,
+	onHeard: (heard: Heard, soFar: () => Sentence | undefined) => void,
+	onSentence: (sentence: Sentence) => void,
 ): Promise<Listening | Trouble> {
 	const devices = (navigator as { readonly mediaDevices?: MediaDevices }).mediaDevices;
 	if (devices === undefined) return "notHere";
@@ -26,7 +26,9 @@ export async function listen(
 	const source = audio.createMediaStreamSource(stream);
 	const tap = audio.createScriptProcessor(BLOCK, 1, 1);
 	tap.onaudioprocess = ({ inputBuffer }) =>
-		onHeard(sentences.push(resampled(inputBuffer.getChannelData(0), inputBuffer.sampleRate)));
+		onHeard(sentences.push(resampled(inputBuffer.getChannelData(0), inputBuffer.sampleRate)), () =>
+			sentences.soFar(),
+		);
 	source.connect(tap);
 	tap.connect(audio.destination);
 	const awake = await navigator.wakeLock?.request("screen").catch(() => undefined);

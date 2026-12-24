@@ -40,6 +40,7 @@ function Microphone({ where, insert, dictation }: ComposerButtonProps & { readon
 	const press = () => {
 		if (phase !== "off") return stopDictating(composer);
 		if (data.recognizer !== "ready") return sheet.open(SHEET);
+		void action.overlap((ctx) => use.check({}, ctx));
 		void startDictating(
 			composer,
 			async (audio) => {

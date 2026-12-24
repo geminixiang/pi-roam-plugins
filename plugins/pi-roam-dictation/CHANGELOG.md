@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.1]
+
+- Shows the words while you speak, and writes a sentence down in less than half the time.
+- Loads the model as soon as you press the microphone.
+
 ## [0.1.0]
 
 - A microphone in the message box writes down what you say, sentence by sentence.
