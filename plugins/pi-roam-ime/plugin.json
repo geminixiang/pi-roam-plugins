@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.ime",
+	"version": "0.1.0",
+	"title": "IME Enter",
+	"description": "The Enter that picks a word in Zhuyin, Pinyin or another input method never sends the message.",
+	"icon": "keyboard"
+}
