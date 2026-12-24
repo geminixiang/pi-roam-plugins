@@ -68,7 +68,8 @@
 }
 
 @media (pointer: coarse) {
-	.agent {
+	.agent,
+	.pill > .mode {
 		block-size: 2.75rem;
 	}
 }

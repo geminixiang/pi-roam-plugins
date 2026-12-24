@@ -53,7 +53,8 @@ function start(here: SessionObjects["here"]) {
 		}),
 		structuredOutputSchema: obj({ session: AcpSessionId }),
 		execute: async ({ workspace, name, ...input }, _api, context) => {
-			const called = name ?? `${AGENT_TITLES[input.agent]} · ${input.folder.split("/").at(-1)}`;
+			const base = input.folder.replace(/\/+$/, "").split("/").at(-1) || input.folder;
+			const called = name ?? `${AGENT_TITLES[input.agent]} · ${base}`;
 			return answered({
 				session: await chord(
 					(ctx) => makeAsAgents(here, workspace, AcpSessionKind, { name: called, input }, ctx),
@@ -93,10 +94,18 @@ function wait() {
 			answered(
 				await chord(async (ctx) => {
 					const ref = await getThingWith(AcpSessionKind, session, "read", ctx);
-					await Promise.race([
-						until(ref.live, settled, ctx),
-						new Promise((resolve) => setTimeout(resolve, (seconds ?? 60) * 1_000)),
-					]);
+					let timer: NodeJS.Timeout | undefined;
+					try {
+						await Promise.race([
+							until(ref.live, settled, ctx),
+							new Promise<void>((resolve) => {
+								timer = setTimeout(resolve, (seconds ?? 60) * 1_000);
+								timer.unref();
+							}),
+						]);
+					} finally {
+						clearTimeout(timer);
+					}
 					const live = ref.live.value;
 					const { rows } = await until(ref.items, () => true, ctx);
 					const known = new Set(live.items.map(({ seq }) => seq));

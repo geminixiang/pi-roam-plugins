@@ -63,7 +63,7 @@ export function serveRuns(host: FacetHost<PiRoamPrincipal>): void {
 					usage: usage ?? NO_USAGE,
 					now: epochNow,
 					changed: (now) => {
-						if (!ended) live.set({ ...live.value, [session]: now });
+						if (!ended && runs.has(session)) live.set({ ...live.value, [session]: now });
 					},
 					finished: (items, now) => store.add({ session, items: [...items], usage: now }, BACKGROUND_CONTEXT),
 					started: (agentSession) =>

@@ -70,63 +70,75 @@ export function respond(model: Model<Api>, begin: () => Promise<Turn>): Assistan
 
 async function answer(turn: Turn, message: AssistantMessage, stream: AssistantMessageEventStream): Promise<void> {
 	const { chat, signal } = turn;
+	let onAbort: (() => void) | undefined;
 	const stopped = new Promise<never>((_, reject) => {
-		signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+		onAbort = () => reject(signal?.reason);
+		signal?.addEventListener("abort", onAbort, { once: true });
 	});
 	stopped.catch(() => {});
-	const handing = hand(turn);
-	handing.catch(() => {});
-	await Promise.race([handing, stopped]);
-	message.responseId = idOf(turn);
-	stream.push({ type: "start", partial: message });
-	const part = partsOf(message, stream);
-	for (;;) {
-		const event: TurnEvent | undefined = await Promise.race([chat.next(), stopped]);
-		if (event === undefined) continue;
-		if (event.kind === "text" || event.kind === "thought") {
-			part.say(event.kind, event.text);
-			continue;
-		}
-		if (event.kind === "step") {
-			if (turn.plain === true) {
-				event.step.asks?.answer(undefined);
+	try {
+		const handing = hand(turn);
+		handing.catch(() => {});
+		await Promise.race([handing, stopped]);
+		message.responseId = idOf(turn);
+		stream.push({ type: "start", partial: message });
+		const part = partsOf(message, stream);
+		for (;;) {
+			const event: TurnEvent | undefined = await Promise.race([chat.next(), stopped]);
+			if (event === undefined) continue;
+			if (event.kind === "text" || event.kind === "thought") {
+				part.say(event.kind, event.text);
 				continue;
 			}
-			const steps = [event.step];
-
-			for (;;) {
-				if (chat.peek() === undefined) await Promise.race([named(steps), stopped]);
-				if (chat.peek()?.kind !== "step") break;
-
-				const more = await chat.next();
-				if (more?.kind === "step") steps.push(more.step);
+			if (event.kind === "step") {
+				if (turn.plain === true) {
+					event.step.asks?.answer(undefined);
+					continue;
+				}
+				const steps = [event.step];
+				for (;;) {
+					if (chat.peek() === undefined) await Promise.race([named(steps), stopped]);
+					if (chat.peek()?.kind !== "step") break;
+					const more = await chat.next();
+					if (more?.kind === "step") steps.push(more.step);
+				}
+				for (const step of steps) {
+					const key = turn.stepped(step) ?? step.id;
+					part.call(step, key);
+				}
+				part.close();
+				spend(message, chat, false);
+				message.stopReason = "toolUse";
+				stream.push({ type: "done", reason: "toolUse", message });
+				stream.end();
+				return;
 			}
-			for (const step of steps) {
-				const key = turn.stepped(step) ?? step.id;
-				part.call(step, key);
+			if (event.kind !== "end") continue;
+			if (event.error !== undefined) throw new Error(event.error);
+			if (event.aborted) {
+				part.close();
+				spend(message, chat, true);
+				if (turn.plain === true) chat.close();
+				message.stopReason = "aborted";
+				stream.push({ type: "error", reason: "aborted", error: { ...message, errorMessage: "Stopped" } });
+				stream.end();
+				return;
+			}
+			if (chat.waiting.length > 0) {
+				chat.prompt(chat.waiting.splice(0));
+				part.say("text", "\n\n");
+				continue;
 			}
 			part.close();
-			spend(message, chat, false);
-			message.stopReason = "toolUse";
-			stream.push({ type: "done", reason: "toolUse", message });
+			spend(message, chat, true);
+			if (chat.figures.size > 0) turn.learned(chat.figures.size);
+			if (turn.plain === true) chat.close();
+			stream.push({ type: "done", reason: "stop", message });
 			stream.end();
 			return;
 		}
-		if (event.kind !== "end") continue;
-		if (event.error !== undefined) throw new Error(event.error);
-
-		if (chat.waiting.length > 0) {
-			chat.prompt(chat.waiting.splice(0));
-			part.say("text", "\n\n");
-			continue;
-		}
-		part.close();
-		spend(message, chat, true);
-		if (chat.figures.size > 0) turn.learned(chat.figures.size);
-		if (turn.plain === true) chat.close();
-		stream.push({ type: "done", reason: "stop", message });
-		stream.end();
-		return;
+	} finally {
+		if (onAbort !== undefined) signal?.removeEventListener("abort", onAbort);
 	}
 }
 
@@ -148,7 +160,9 @@ async function hand(turn: Turn): Promise<void> {
 	const fresh = messages.filter(({ timestamp }) => timestamp > chat.heard);
 	const said = fresh.filter(({ role }) => role === "user");
 	const content = goesOn ? said.flatMap(blocksOf) : saidOf(fresh, messages, idOf(turn));
-	chat.heard = Math.max(chat.heard, ...messages.map(({ timestamp }) => timestamp));
+	for (const { timestamp } of messages) {
+		if (timestamp > chat.heard) chat.heard = timestamp;
+	}
 	if (goesOn) chat.waiting.push(...content);
 	else chat.prompt(content);
 }

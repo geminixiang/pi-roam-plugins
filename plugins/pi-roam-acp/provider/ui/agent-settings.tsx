@@ -62,7 +62,11 @@ export function AgentMake({ workspace, onState, blocked }: MakeProps<InputOf<typ
 	const again = added.filter((name) => name === agent).length;
 	const title = AGENT_TITLES[agent];
 	const name = again === 0 ? title : `${title} ${again + 1}`;
-	useMakeState(onState, () => ({ kind: "ready", name, input: { agent } }), [agent, name]);
+	useMakeState(
+		onState,
+		() => (there === undefined ? { kind: "missing", line: "" } : { kind: "ready", name, input: { agent } }),
+		[there, agent, name],
+	);
 	return (
 		<div inert={blocked}>
 			<RowNote>{t("makeIntro")}</RowNote>
@@ -121,7 +125,11 @@ export function AgentSettings({
 				{modes.length === 0 ? null : (
 					<PickRow
 						label={t("mode")}
-						onPick={configure && ((next) => action.run((ctx) => configure.setMode({ mode: next }, ctx)))}
+						onPick={
+							configure === undefined || action.pending
+								? undefined
+								: (next) => action.run((ctx) => configure.setMode({ mode: next }, ctx))
+						}
 						options={modes.map((one) => ({ value: one.value, label: nameOf(one) }))}
 						presentation="dropdown"
 						value={mode}

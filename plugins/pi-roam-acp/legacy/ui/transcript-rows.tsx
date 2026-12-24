@@ -253,8 +253,8 @@ export const RunRow = memo(function RunRow({
 							<span className={styles.stepHead}>
 								<StepWords step={step} />
 							</span>
-							{step.changes.map((change) => (
-								<Change change={change} key={change.path} />
+							{step.changes.map((change, index) => (
+								<Change change={change} key={`${change.path}-${index}`} />
 							))}
 							{step.text === "" ? null : step.kind === "thought" ? (
 								<p className={styles.thinking}>{step.text.trim()}</p>

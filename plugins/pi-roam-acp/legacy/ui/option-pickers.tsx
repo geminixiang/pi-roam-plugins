@@ -23,7 +23,7 @@ export function OptionPickers({
 				<Picker key={option.id} option={option} pick={pick} />
 			))}
 			<span className={styles.folder} title={folder}>
-				{folder.split("/").at(-1)}
+				{folder.replace(/\/+$/, "").split("/").at(-1) || folder}
 			</span>
 		</fieldset>
 	);

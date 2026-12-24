@@ -1,7 +1,15 @@
 import { Tooltip } from "@earendil-works/elanor-react";
 import { mayMake } from "@earendil-works/pi-roam/v1";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
-import { AddIcon, AddThing, CheckIcon, useMessages, useWatch, useWorkspace } from "@earendil-works/pi-roam/v1/web";
+import {
+	AddIcon,
+	AddThing,
+	CheckIcon,
+	useMessages,
+	useNarrowViewport,
+	useWatch,
+	useWorkspace,
+} from "@earendil-works/pi-roam/v1/web";
 import { useCommandMenuInput, useOpenCommandMenu } from "@earendil-works/pi-roam/v1/web/commands";
 import { commandsAt } from "@earendil-works/pi-roam/v1/web/kit";
 import { ProviderMark } from "@earendil-works/pi-roam/v1/web/providers";
@@ -36,6 +44,7 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 	const makes = useWatch(place.kind === "ready" ? place.held.can.present?.makes : undefined);
 	const mayAdd = makes !== undefined && mayMake(makes, CodingAgentKind);
 	const openMenu = useOpenCommandMenu();
+	const narrow = useNarrowViewport();
 	const [adding, setAdding] = useState(false);
 
 	if (added === undefined) return null;
@@ -56,7 +65,7 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 					const words = t(there ? "useAgent" : "addAgent", AGENT_TITLES[agent]);
 					return (
 						<span className={styles.pill} data-added={there ? "" : undefined} key={agent}>
-							<Tooltip.Root>
+							<Tooltip.Root disabled={narrow}>
 								<Tooltip.Trigger
 									render={
 										<button

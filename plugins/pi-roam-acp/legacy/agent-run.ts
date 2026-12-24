@@ -110,12 +110,16 @@ export class AgentRun {
 		if (usage.cost !== undefined)
 			this.#later({ usage: { ...usage, lastCost: Math.max(usage.cost - costBefore, 0) } });
 
+		if (this.#closed) return;
+		let saved = false;
 		try {
 			await this.#host.finished(items, this.#live.usage);
+			saved = true;
 		} catch (caught) {
 			error ||= wordsOf(caught, "");
 		}
-		this.#show({ state: "resting", error, items: [] });
+		if (this.#closed) return;
+		this.#show({ state: "resting", error, items: saved ? [] : items });
 		this.#rest();
 	}
 
@@ -223,10 +227,16 @@ export class AgentRun {
 					...at,
 					sessionId: this.#resume,
 				}));
+			} catch {
+				this.#session = "";
+				this.#resume = undefined;
 			} finally {
 				this.#replaying = false;
 			}
 		} else {
+			this.#session = "";
+		}
+		if (this.#session === "") {
 			const made = await agent.request(methods.agent.session.new, at);
 			this.#session = made.sessionId;
 			this.#resume = made.sessionId;

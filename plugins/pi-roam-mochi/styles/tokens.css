@@ -51,7 +51,7 @@
 	--semantic-color-border-warning: light-dark(#9d5c00, #d9b06e);
 
 	--semantic-color-text-primary: light-dark(#1f2328, #ccd6ea);
-	--semantic-color-text-secondary: light-dark(#696d71, #848d9f);
+	--semantic-color-text-secondary: light-dark(#696d71, #9aa3b5);
 	--semantic-color-text-link: light-dark(#0667d8, #83a8f2);
 	--semantic-color-text-information: light-dark(#0667d8, #8db0f2);
 	--semantic-color-text-negative: light-dark(#cf222e, #de6e7c);
@@ -67,7 +67,7 @@
 	--semantic-color-text-on-secondary-fill-warning: light-dark(#9d5c00, #e9c78c);
 
 	--semantic-color-text-code: light-dark(#1f2328, #ccd6ea);
-	--semantic-color-text-code-comment: light-dark(#6e7781, #58657f);
+	--semantic-color-text-code-comment: light-dark(#6e7781, #8a97b2);
 	--semantic-color-text-code-punctuation: light-dark(#57606a, #aab8d0);
 	--semantic-color-text-code-keyword: light-dark(#cf222e, #de6e7c);
 	--semantic-color-text-code-function: light-dark(#8250df, #bda3ec);

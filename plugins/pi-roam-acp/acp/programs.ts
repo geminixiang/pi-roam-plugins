@@ -48,21 +48,26 @@ const KEPT = [
 let shellPath: Promise<string> | undefined;
 
 function searchPath(): Promise<string> {
-	shellPath ??= (async () => {
+	if (shellPath !== undefined) return shellPath;
+	const lookup = (async () => {
 		const own = process.env.PATH ?? "";
 		const usual = [path.join(homedir(), ".local", "bin"), "/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"];
 		let shell = "";
+		let succeeded = false;
 		try {
 			const { stdout } = await run(process.env.SHELL ?? "/bin/sh", ["-lic", 'printf "\\n%s" "$PATH"'], {
 				timeout: 5_000,
 			});
 			shell = stdout.split("\n").at(-1) ?? "";
+			succeeded = true;
 		} catch {}
+		if (!succeeded) shellPath = undefined;
 		return [...new Set([...own.split(":"), ...shell.split(":"), ...usual])]
 			.filter((dir) => path.isAbsolute(dir))
 			.join(":");
 	})();
-	return shellPath;
+	shellPath = lookup;
+	return lookup;
 }
 
 async function find(command: string, dirs: string): Promise<string | undefined> {
@@ -78,12 +83,20 @@ async function find(command: string, dirs: string): Promise<string | undefined> 
 
 const fetching = new Map<string, Promise<string>>();
 
-function adapterDir(adapter: Adapter, dataDir: string, dirs: string): Promise<string> {
+async function adapterDir(adapter: Adapter, dataDir: string, dirs: string): Promise<string> {
 	const dir = path.join(dataDir, "geminixiang.acp", `${path.basename(adapter.name)}-${adapter.version}`);
+	const inside = path.join(dir, "node_modules", adapter.name);
 	const known = fetching.get(dir);
-	if (known !== undefined) return known;
+	if (known !== undefined) {
+		const resolved = await known;
+		try {
+			await access(path.join(resolved, adapter.entry));
+			return resolved;
+		} catch {
+			fetching.delete(dir);
+		}
+	}
 	const fetched = (async () => {
-		const inside = path.join(dir, "node_modules", adapter.name);
 		try {
 			await access(path.join(inside, adapter.entry));
 			return inside;

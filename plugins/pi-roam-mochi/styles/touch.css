@@ -53,8 +53,14 @@
 		scale: none;
 	}
 
-	[class*="_rail_line"]:has(> a[data-mochi-pressed]) {
-		background-color: var(--semantic-color-background-fill-ghost-neutral-active);
+	[class*="_rail_line"]:not(:has([data-active])) {
+		&:has(> a[data-mochi-pressed]) {
+			background-color: var(--semantic-color-background-fill-ghost-neutral-active);
+		}
+
+		&:has(> a[data-mochi-released]) {
+			transition: background-color 280ms ease;
+		}
 	}
 
 	:is([class*="_tab_bar_tab"], [class*="_coding_stripTab"]) {

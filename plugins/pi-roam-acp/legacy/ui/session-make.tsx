@@ -23,10 +23,12 @@ export function SessionMake({ workspace, onState }: MakeProps<AcpSessionInput>) 
 	const here = devices.kind === "ready" ? devices.rows[0]?.thing : undefined;
 	useMakeState(onState, () => {
 		if (location === null) return { kind: "missing", line: t("chooseFolder") };
-		if (here !== undefined && location.machine !== here) return { kind: "missing", line: t("thisDeviceOnly") };
+		if (here === undefined) return { kind: "missing", line: "" };
+		if (location.machine !== here) return { kind: "missing", line: t("thisDeviceOnly") };
 		const folder = location.folder;
+		const base = folder.replace(/\/+$/, "").split("/").at(-1) || folder;
 
-		return { kind: "ready", name: `${AGENT_TITLES[agent]} · ${folder.split("/").at(-1)}`, input: { agent, folder } };
+		return { kind: "ready", name: `${AGENT_TITLES[agent]} · ${base}`, input: { agent, folder } };
 	}, [agent, location, here, t]);
 	return (
 		<RowList>

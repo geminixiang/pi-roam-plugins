@@ -104,8 +104,10 @@ export class AgentChat {
 	#replaying = false;
 	#steps = new Map<string, Step>();
 	#events: TurnEvent[] = [];
-	#wake: (() => void) | undefined;
+	#waiters: (() => void)[] = [];
 	#turn: Promise<void> | undefined;
+	#costOffset = 0;
+	#freshCost = false;
 
 	told = 0;
 	readonly figures: Figures = { used: 0, size: 0, cost: 0 };
@@ -185,11 +187,15 @@ export class AgentChat {
 		if (this.#events.length === 0) {
 			let timer: NodeJS.Timeout | undefined;
 			await new Promise<void>((resolve) => {
-				this.#wake = resolve;
-				if (ms !== undefined) timer = setTimeout(resolve, ms);
+				const done = () => {
+					clearTimeout(timer);
+					const at = this.#waiters.indexOf(done);
+					if (at !== -1) this.#waiters.splice(at, 1);
+					resolve();
+				};
+				this.#waiters.push(done);
+				if (ms !== undefined) timer = setTimeout(done, ms);
 			});
-			clearTimeout(timer);
-			this.#wake = undefined;
 		}
 		return this.#events.shift();
 	}
@@ -291,10 +297,14 @@ export class AgentChat {
 			this.session = made.sessionId;
 			this.heard = 0;
 			options = made.configOptions;
+			this.#costOffset = 0;
+			this.#freshCost = false;
+			this.figures.cost = 0;
+			this.told = 0;
+		} else {
+			this.#freshCost = true;
 		}
 
-		this.figures.cost = 0;
-		this.told = 0;
 		this.#connection = connection;
 		this.#options = optionsOf(options);
 		return connection;
@@ -302,7 +312,7 @@ export class AgentChat {
 
 	#tell(event: TurnEvent): void {
 		this.#events.push(event);
-		this.#wake?.();
+		this.#waiters.shift()?.();
 	}
 
 	#update(update: SessionUpdate): void {
@@ -326,7 +336,13 @@ export class AgentChat {
 			case "usage_update":
 				if (update.used > 0) this.figures.used = update.used;
 				this.figures.size = update.size;
-				if (update.cost?.currency === "USD") this.figures.cost = update.cost.amount;
+				if (update.cost?.currency === "USD") {
+					if (this.#freshCost) {
+						this.#costOffset = update.cost.amount < this.told ? this.told : 0;
+						this.#freshCost = false;
+					}
+					this.figures.cost = this.#costOffset + update.cost.amount;
+				}
 				return;
 			default:
 		}

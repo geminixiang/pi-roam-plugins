@@ -132,7 +132,7 @@ function provider(
 ): Provider {
 	const answer: Provider["streamSimple"] = (model, context, options) =>
 		respond(model, async () => {
-			const given: unknown = JSON.parse(options?.env?.[LAUNCH] ?? "null");
+			const given = parseJson(options?.env?.[LAUNCH]);
 			if (checkValue(Launch, given) !== undefined) throw new Error("The agent can't be started here.");
 
 			const launch = given as Static<typeof Launch>;
@@ -180,7 +180,14 @@ function provider(
 				const held = kept;
 				const rest = () => {
 					clearTimeout(held.idle);
-					held.idle = setTimeout(() => (chat.working ? rest() : chat.close()), IDLE_MS);
+					held.idle = setTimeout(() => {
+						if (chat.working) {
+							rest();
+							return;
+						}
+						chat.close();
+						if (chats.get(key) === held) chats.delete(key);
+					}, IDLE_MS);
 					held.idle.unref();
 				};
 				rest();
@@ -285,12 +292,17 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 				const settled = await api.readSignal(RequestSettled, request, context);
 				if (settled === undefined && step.asks !== undefined)
 					return { kind: "sleep", checkpoint: { request }, signals: [RequestSettled.key(request)] };
-				if (settled?.kind === "value") {
-					const { status, result } = settled.value;
-					const choice =
-						typeof result === "object" && result !== null && "choice" in result ? result.choice : undefined;
-					const refusal = step.asks?.answers.find(({ allows }) => !allows)?.id;
-					step.asks?.answer(status === "resolved" && typeof choice === "string" ? choice : refusal);
+				if (step.asks !== undefined) {
+					const refusal = step.asks.answers.find(({ allows }) => !allows)?.id;
+					if (settled?.kind === "value") {
+						const { status, result } = settled.value;
+						const choice =
+							typeof result === "object" && result !== null && "choice" in result ? result.choice : undefined;
+						const valid = typeof choice === "string" && step.asks.answers.some(({ id }) => id === choice);
+						step.asks.answer(status === "resolved" && valid ? choice : refusal);
+					} else {
+						step.asks.answer(refusal);
+					}
 				}
 			}
 			await over(step);
@@ -327,4 +339,13 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 			steps.delete(id);
 		},
 	});
+}
+
+function parseJson(raw: string | undefined): unknown {
+	if (raw === undefined) return null;
+	try {
+		return JSON.parse(raw);
+	} catch {
+		return null;
+	}
 }

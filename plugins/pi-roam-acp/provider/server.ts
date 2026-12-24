@@ -171,12 +171,18 @@ export function serveAgents(
 	]);
 }
 
+const ASK_TIMEOUT_MS = 30_000;
+
 async function ask(agent: AgentName, dataDir: string): Promise<AgentSetup> {
 	const { file, args, env } = await programOf(agent, dataDir);
 	const folder = await mkdtemp(path.join(tmpdir(), "acp-ask-"));
 	const chat = new AgentChat({ folder, open: async () => pipeTo(file, args, { cwd: folder, env }) });
+	let timer: NodeJS.Timeout | undefined;
 	try {
-		await chat.start();
+		const timeout = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => reject(new Error(`${AGENT_TITLES[agent]} did not respond in time.`)), ASK_TIMEOUT_MS);
+		});
+		await Promise.race([chat.start(), timeout]);
 		const choices = (wanted: "model" | "effort" | "mode") => optionOf(chat.options, wanted)?.choices ?? [];
 		const models = choices("model").map(({ value, name }) => ({ value, name }));
 		return {
@@ -189,6 +195,7 @@ async function ask(agent: AgentName, dataDir: string): Promise<AgentSetup> {
 			askedAt: epochNow(),
 		};
 	} finally {
+		clearTimeout(timer);
 		chat.close();
 		await rm(folder, { recursive: true, force: true });
 	}

@@ -268,3 +268,13 @@ it("does not start a turn when aborted during startup", async () => {
 	assert.equal(slowChat.working, false);
 	slowChat.close();
 });
+
+it("does not double-count cumulative cost after reconnect", async () => {
+	user("spend 1");
+	const first = await ask();
+	assert.equal(first.usage.cost.total, 1);
+	chat.close();
+	user("spend 1.5");
+	const second = await ask();
+	assert.equal(second.usage.cost.total, 0.5);
+});

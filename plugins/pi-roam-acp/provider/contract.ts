@@ -4,6 +4,7 @@ import {
 	editor,
 	EpochMs,
 	type IdOf,
+	int,
 	method,
 	num,
 	obj,
@@ -45,7 +46,7 @@ export const CodingAgentKind = acpPlugin.thing("agent", {
 	methods: {
 		setMode: method(obj({ mode: str({ max: 200 }) })),
 
-		learned: method(obj({ model: str({ max: 500 }), size: num() })),
+		learned: method(obj({ model: str({ max: 500 }), size: int({ min: 1 }) })),
 	},
 	ticks: {
 		configure: { label: messages.message("tickConfigure"), gives: ["setMode"], for: "people" },

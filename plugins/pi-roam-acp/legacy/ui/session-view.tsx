@@ -44,13 +44,14 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 	const waits = busy && live.asks.length === 0 && (last === undefined || !(isStep(last) || last.status === "running"));
 	const scroller = useStickToEnd(shown, live.asks);
 
-	const woken = useRef(false);
+	const woken = useRef<string | undefined>(undefined);
 
 	useEffect(() => {
-		if (woken.current || operate === undefined || live.options.length > 0 || live.state !== "resting") return;
-		woken.current = true;
+		if (woken.current === thing || operate === undefined || live.options.length > 0 || live.state !== "resting")
+			return;
+		woken.current = thing;
 		void action.run((ctx) => operate.wake(ctx));
-	}, [action, operate, live.options.length, live.state]);
+	}, [action, thing, operate, live.options.length, live.state]);
 
 	const { usage, options } = live;
 	const footer = useMemo(
@@ -77,7 +78,11 @@ export function SessionScreen({ held, workspace, thing }: ThingViewProps<typeof 
 				<TranscriptColumn>
 					<div className={styles.rows}>
 						{items.moreAfter ? (
-							<Button hierarchy="tertiary" onClick={() => action.run(async (ctx) => held.can.read?.more(ctx))}>
+							<Button
+								disabled={action.pending}
+								hierarchy="tertiary"
+								onClick={() => action.run(async (ctx) => held.can.read?.more(ctx))}
+							>
 								{t("earlier")}
 							</Button>
 						) : null}
@@ -153,8 +158,8 @@ function AskCard({
 			<strong>{t("wantsTo")}</strong>
 			<span>{ask.title}</span>
 			{ask.detail === "" || ask.detail === ask.title ? null : <pre className={styles.detail}>{ask.detail}</pre>}
-			{ask.changes.map((change) => (
-				<Change change={change} key={change.path} />
+			{ask.changes.map((change, index) => (
+				<Change change={change} key={`${change.path}-${index}`} />
 			))}
 			<div className={styles.answers}>
 				{ask.answers.map(({ id, name, allows }) => (
