@@ -1,9 +1,9 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "geminixiang.acp",
-	"version": "0.3.2",
-	"title": "Coding agents",
-	"description": "Claude Code, Codex and Antigravity in Pi Roam's own chat, with the commands and logins already on this machine.",
+	"version": "0.3.3",
+	"title": "ACP agents",
+	"description": "Claude Code, Codex and Antigravity in Pi Roam's own chat over ACP (Agent Client Protocol), with the commands and logins already on this machine.",
 	"icon": "smart_toy",
 	"requires": ["pi.environments", "pi.harness", "pi.providers", "pi.transcript", "pi.sessions"]
 }

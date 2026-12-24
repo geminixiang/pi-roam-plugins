@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.3]
+
+- Named for what it is: ACP agents.
+
 ## [0.3.2]
 
 - Agents are added from the start screen; the New menu no longer lists them.

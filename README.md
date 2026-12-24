@@ -2,10 +2,10 @@
 
 Plugins for [Pi Roam](https://pi.dev/roam).
 
-| Plugin                               | What it does                                        |
-| ------------------------------------ | --------------------------------------------------- |
-| [Mochi](plugins/pi-roam-mochi)       | A soft, round theme, in light and dark              |
-| [Coding agents](plugins/pi-roam-acp) | Claude Code, Codex and Antigravity in Pi's own chat |
+| Plugin                            | What it does                                        |
+| --------------------------------- | --------------------------------------------------- |
+| [Mochi](plugins/pi-roam-mochi)    | A soft, round theme, in light and dark              |
+| [ACP agents](plugins/pi-roam-acp) | Claude Code, Codex and Antigravity in Pi's own chat |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">

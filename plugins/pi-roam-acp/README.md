@@ -1,6 +1,6 @@
-# Coding agents
+# ACP agents
 
-Claude Code, Codex and Antigravity in the model picker of [Pi Roam](https://pi.dev/roam)'s own chat.
+Claude Code, Codex and Antigravity in the model picker of [Pi Roam](https://pi.dev/roam)'s own chat, over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
 
 ## Set up
 
@@ -26,7 +26,7 @@ Claude Code and Codex need `npm`: adding them fetches a small adapter for each (
 - Agents run with your rights on this machine. Only people who may use **This device** can add one.
 - Codex and Antigravity report no cost, so Pi shows $0.00 for them.
 - What you send while an agent works reaches it when its turn is over.
-- Chats made with version 0.1 stay under **Coding agent (old chats)** and still work.
+- Chats made with version 0.1 stay under **ACP Agent (old chats)** and still work.
 
 ## Develop
 
