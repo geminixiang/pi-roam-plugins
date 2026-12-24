@@ -1,45 +1,80 @@
 // Adding a coding agent to the model picker, and its Settings: its mode, its models.
 import { SegmentedControl } from "@earendil-works/elanor-react";
-import type { InputOf } from "@earendil-works/pi-roam/v1";
+import type { InputOf, WorkspaceId } from "@earendil-works/pi-roam/v1";
 import {
+	ActionRow,
 	ErrorLine,
+	homePath,
 	type MakeProps,
 	PickRow,
 	RowList,
 	RowNote,
 	type ThingSettingsProps,
 	useAction,
+	useHeldEach,
 	useMakeState,
 	useMessages,
+	useThings,
 	ValueRow,
 } from "@earendil-works/pi-roam/v1/web";
+import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
-import { useState } from "react";
-import type { CodingAgentKind } from "./agent-contract.ts";
-import { AGENT_NAMES, AGENT_TITLES } from "./agents.ts";
+import { useEffect, useMemo, useState } from "react";
+import { CodingAgentKind } from "./agent-contract.ts";
+import { AGENT_NAMES, AGENT_TITLES, COMMANDS } from "./agents.ts";
 import type { AgentName } from "./contract.ts";
 import { messages } from "./messages.ts";
 
-export function AgentMake({ onState, blocked }: MakeProps<InputOf<typeof CodingAgentKind>>) {
+const AGENT = ["agent"] as const;
+const NONE: readonly AgentName[] = [];
+
+/** The agents added already that this place sees; `undefined` until that is known. */
+export function useAdded(workspace: WorkspaceId): readonly AgentName[] | undefined {
+	const list = useThings(workspace, { kind: CodingAgentKind });
+	const rows = list.kind === "ready" ? list.rows : undefined;
+	const params = useMemo(() => (rows ?? []).map(({ thing }) => ({ workspace, thing })), [rows, workspace]);
+	const holds = useHeldEach(CodingAgentKind.contract, params, AGENT);
+	if (rows === undefined || holds.some(({ kind }) => kind === "loading")) return undefined;
+	return holds.flatMap((hold) => (hold.kind === "ready" ? [hold.held.data.agent] : []));
+}
+
+/** The agent a person pressed to add, for the form that opens next. */
+let asked: AgentName | undefined;
+export const askFor = (agent: AgentName): void => {
+	asked = agent;
+};
+
+export function AgentMake({ workspace, onState, blocked }: MakeProps<InputOf<typeof CodingAgentKind>>) {
 	const { t } = useMessages(messages);
-	const [agent, setAgent] = useState<AgentName>("claude");
-	useMakeState(onState, () => ({ kind: "ready", name: AGENT_TITLES[agent], input: { agent } }), [agent]);
+	const added = useAdded(workspace) ?? NONE;
+	const [picked, setPicked] = useState(asked);
+	useEffect(() => {
+		asked = undefined;
+	}, []);
+	// Until the person picks, one that isn't there yet.
+	const agent = picked ?? AGENT_NAMES.find((name) => !added.includes(name)) ?? "claude";
+	const again = added.filter((name) => name === agent).length;
+	const title = AGENT_TITLES[agent];
+	const name = again === 0 ? title : `${title} ${again + 1}`;
+	useMakeState(onState, () => ({ kind: "ready", name, input: { agent } }), [agent, name]);
 	return (
 		<div inert={blocked}>
+			<RowNote>{t("makeIntro")}</RowNote>
 			<RowList>
 				<ValueRow
 					control={
 						<SegmentedControl.Root
 							aria-label={t("agent")}
 							onValueChange={([next]) => {
-								const picked = AGENT_NAMES.find((name) => name === next);
-								if (picked !== undefined) setAgent(picked);
+								const one = AGENT_NAMES.find((known) => known === next);
+								if (one !== undefined) setPicked(one);
 							}}
 							value={[agent]}
 						>
-							{AGENT_NAMES.map((name) => (
-								<SegmentedControl.Item key={name} value={name}>
-									{AGENT_TITLES[name]}
+							{AGENT_NAMES.map((one) => (
+								<SegmentedControl.Item key={one} value={one}>
+									{AGENT_TITLES[one]}
+									{added.includes(one) ? " ✓" : ""}
 								</SegmentedControl.Item>
 							))}
 						</SegmentedControl.Root>
@@ -47,10 +82,16 @@ export function AgentMake({ onState, blocked }: MakeProps<InputOf<typeof CodingA
 					label={t("agent")}
 				/>
 			</RowList>
-			<RowNote>{t("agentHint")}</RowNote>
+			<RowNote>
+				<output data-acp-make={blocked ? "working" : again > 0 ? "again" : "new"}>
+					{blocked ? t("adding", title) : again > 0 ? t("addedAlready", title) : t("needs", COMMANDS[agent])}
+				</output>
+			</RowNote>
 		</div>
 	);
 }
+
+const START = homePath([], CodingApp);
 
 export const AGENT_SETTINGS_READ = ["agent", "mode", "modes", "models", "modelsRefreshedAt"] as const;
 
@@ -65,7 +106,11 @@ export function AgentSettings({
 	const manage = readOnly ? undefined : held.can.manage;
 	return (
 		<>
+			<RowNote>
+				<span data-acp-ready="">{t("readyToUse", AGENT_TITLES[agent])}</span>
+			</RowNote>
 			<RowList>
+				<ActionRow href={START} label={t("startChat")} />
 				{modes.length === 0 ? null : (
 					<PickRow
 						label={t("mode")}

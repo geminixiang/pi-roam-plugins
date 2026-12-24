@@ -6,7 +6,7 @@ import { access, constants, mkdir, mkdtemp, rename, rm } from "node:fs/promises"
 import { homedir } from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { AGENT_TITLES } from "./agents.ts";
+import { AGENT_TITLES, COMMANDS } from "./agents.ts";
 import type { AgentName } from "./contract.ts";
 
 const run = promisify(execFile);
@@ -15,9 +15,8 @@ export type Program = { readonly file: string; readonly args: readonly string[];
 
 type Adapter = { readonly name: string; readonly version: string; readonly entry: string; readonly points: string };
 
-const AGENTS: Readonly<Record<AgentName, { readonly command: string; readonly adapter?: Adapter }>> = {
+const AGENTS: Readonly<Record<AgentName, { readonly adapter?: Adapter }>> = {
 	claude: {
-		command: "claude",
 		adapter: {
 			name: "@agentclientprotocol/claude-agent-acp",
 			version: "0.119.2",
@@ -26,7 +25,6 @@ const AGENTS: Readonly<Record<AgentName, { readonly command: string; readonly ad
 		},
 	},
 	codex: {
-		command: "codex",
 		adapter: {
 			name: "@agentclientprotocol/codex-acp",
 			version: "2.17.0",
@@ -34,7 +32,7 @@ const AGENTS: Readonly<Record<AgentName, { readonly command: string; readonly ad
 			points: "CODEX_PATH",
 		},
 	},
-	antigravity: { command: "agy" },
+	antigravity: {},
 };
 
 /** What an agent gets of the server's own environment: who and where it is, never Pi's variables or keys. */
@@ -129,7 +127,8 @@ function adapterDir(adapter: Adapter, dataDir: string, dirs: string): Promise<st
 
 /** The program that runs `agent`; throws, in words for people, when it isn't installed. */
 export async function programOf(agent: AgentName, dataDir: string): Promise<Program> {
-	const { command, adapter } = AGENTS[agent];
+	const { adapter } = AGENTS[agent];
+	const command = COMMANDS[agent];
 	const dirs = await searchPath();
 	const file = await find(command, dirs);
 	if (file === undefined)

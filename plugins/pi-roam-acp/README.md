@@ -6,8 +6,8 @@ Claude Code, Codex and Antigravity in the model picker of [Pi Roam](https://pi.d
 
 1. Install the agent you want on the machine your Pi runs on, and sign in there: `claude`, `codex` or `agy`.
 2. Install [pi-roam-plugins](../../README.md#install). Needs Pi Roam 1.10 or newer.
-3. In Pi Roam, open the menu beside **New**, choose **Coding agent model**, and pick the agent. Do this once per agent.
-4. Start a chat, choose a folder, and pick one of the agent's models.
+3. Start a new chat in Pi Roam. Under the message field, press the agent to add it. Do this once per agent.
+4. Choose a folder, press the agent again, and pick one of its models.
 
 Claude Code and Codex need `npm`: adding them fetches a small adapter for each (18 to 60 MB).
 
@@ -26,7 +26,7 @@ Claude Code and Codex need `npm`: adding them fetches a small adapter for each (
 - Agents run with your rights on this machine. Only people who may use **This device** can add one.
 - Codex and Antigravity report no cost, so Pi shows $0.00 for them.
 - What you send while an agent works reaches it when its turn is over.
-- Chats made with version 0.1 stay under **Coding agent** and still work.
+- Chats made with version 0.1 stay under **Coding agent (old chats)** and still work.
 
 ## Develop
 

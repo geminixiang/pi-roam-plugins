@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.3.1]
+
+- A new chat shows which agents are added. Press one to pick its model, or to add it.
+- Adding an agent says what it does, marks the ones added already, and shows what to do next.
+
 ## [0.3.0]
 
 - Claude Code, Codex and Antigravity are models in Pi's own chat: pick one in the model picker, also in the middle of a chat.

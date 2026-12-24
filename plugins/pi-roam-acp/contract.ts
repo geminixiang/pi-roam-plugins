@@ -122,7 +122,8 @@ export const SessionView = acpPlugin.view("session");
 
 export const AcpSessionKind = acpPlugin.thing("session", {
 	version: 2,
-	make: { atLeast: editor },
+	// People pick an agent in Pi's own chat now (`agent-contract.ts`); Pi still hands work over with these.
+	make: { atLeast: editor, for: "agents" },
 	state: { agent: AgentName, folder: str(), items: listOf(Item), live: Live },
 	methods: {
 		/** Sends a message. Answers once the agent has it; the work goes on whoever is watching. */

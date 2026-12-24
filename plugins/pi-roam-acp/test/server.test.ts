@@ -11,12 +11,11 @@ import {
 	type PiRoamPrincipal,
 	type Reference,
 	until,
-	Workspace,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
-import { person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
+import { type PagePerson, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { type AcpSessionId, AcpSessionKind } from "../contract.ts";
 
 /** The repository, as it is installed: its dependencies are at its top. */
@@ -51,20 +50,22 @@ afterEach(async () => {
 	await rm(folder, { recursive: true, force: true });
 });
 
-const make = (by: PiRoamPrincipal, at = folder) =>
-	t.host.root(
-		async (ctx) => {
-			const place = await ctx.get(Workspace, { workspace: pi });
-			const { thing } = await place.makeThing!(
-				{ kind: AcpSessionKind.name, name: "Test", input: { agent: "antigravity", folder: at } },
-				ctx,
-			);
-			// oxlint-disable-next-line typescript/no-unsafe-type-assertion -- just made, of this kind.
-			return thing as AcpSessionId;
-		},
-		context,
-		{ principal: by },
-	);
+/** Made as the server for `by`: people no longer make these themselves, Pi's agents do. */
+const make = (by: PagePerson, at = folder) =>
+	t.host.root(async (ctx) => {
+		const { thing } = await makeThing(
+			await ctx.get(Things, {}),
+			AcpSessionKind,
+			{
+				workspace: pi,
+				name: "Test",
+				input: { agent: "antigravity", folder: at },
+				by: { kind: "person", person: by.person },
+			},
+			ctx,
+		);
+		return thing;
+	}, context);
 
 const holding = <T>(
 	who: PiRoamPrincipal,

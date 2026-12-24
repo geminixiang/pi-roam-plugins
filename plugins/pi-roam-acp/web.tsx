@@ -3,7 +3,7 @@ import { defineFacet, Pi, Translations, type WorkspaceId } from "@earendil-works
 import { Recommended, requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
-import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { composerPart, toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
 import { CodingAgentKind, PermissionRequest, STEP_TOOL } from "./agent-contract.ts";
 import { AGENT_SETTINGS_READ, AgentMake, AgentSettings } from "./agent-pages.tsx";
 import { type AcpSessionId, AcpSessionKind, SessionView } from "./contract.ts";
@@ -11,6 +11,8 @@ import { messages } from "./messages.ts";
 import { PermissionForm } from "./permission-form.tsx";
 import { SessionMake } from "./session-make.tsx";
 import { SESSION_READ, SessionScreen } from "./session-view.tsx";
+import { acpPlugin } from "./plugin.ts";
+import { StartAgents } from "./start-agents.tsx";
 import { stepCard } from "./step-card.tsx";
 
 export default defineFacet((_host, self) => {
@@ -36,6 +38,7 @@ export default defineFacet((_host, self) => {
 		make: { component: AgentMake },
 		settings: { component: AgentSettings, read: AGENT_SETTINGS_READ },
 	});
+	composerPart(self, { slot: "below", part: acpPlugin.id("agents"), component: StartAgents });
 	toolCard(self, STEP_TOOL, stepCard);
 	requestForm(self, PermissionRequest, PermissionForm);
 	self.contribute(Recommended, [{ place: Pi, kinds: [CodingAgentKind] }]);
