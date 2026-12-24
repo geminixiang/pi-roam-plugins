@@ -15,7 +15,7 @@ Needs Pi Roam 1.10 or newer. To get the stock look back, turn Mochi off on the P
 ## What it changes
 
 - **Colours:** from two [Rex](#credits) themes, Merino Light and Ink Meridian (slightly lightened).
-- **Shapes:** rounder corners, no dividing lines, and panes as cards in a frame.
+- **Shapes:** larger corner radii, no dividing lines, and panes as cards in a frame.
 - **Sidebar:** taller rows, a capsule for the current session, and a narrower minimum width.
 - **Account:** your initial instead of your full name.
 - **Touch:** larger targets, and buttons that respond as soon as you press.
