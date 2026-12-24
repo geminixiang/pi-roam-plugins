@@ -1,7 +1,7 @@
 {
 	"name": "@geminixiang/pi-roam-acp",
-	"version": "0.2.0",
-	"description": "Sessions of Claude Code, Codex and Antigravity in Pi Roam, over the Agent Client Protocol.",
+	"version": "0.3.0",
+	"description": "Claude Code, Codex and Antigravity in Pi Roam's own chat, over the Agent Client Protocol.",
 	"keywords": [
 		"acp",
 		"pi",
@@ -20,7 +20,7 @@
 	},
 	"scripts": {
 		"check": "tsc -p . && pi-roam plugin check .",
-		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/agent-run.test.ts test/differing.test.ts test/groups.test.ts test/store.test.ts",
+		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/agent-run.test.ts test/differing.test.ts test/groups.test.ts test/store.test.ts test/respond.test.ts",
 		"test:server": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/server.test.ts"
 	},
 	"dependencies": {

@@ -24,12 +24,14 @@ import {
 	thingTools,
 	WORKSPACE_FROM,
 } from "@earendil-works/pi-roam/v1/worker/harness";
+import { serveAgentsHere } from "./agent-worker.ts";
 import { AGENT_TITLES } from "./agents.ts";
 import { AcpSessionId, AcpSessionKind, AgentName, Ask, Item, type Live } from "./contract.ts";
 
 const FROM = `\`session\` from ${agentTool(Workspace.name, "things")} or a start's answer`;
 
-export default defineFacet((_host, self) => {
+export default defineFacet((host, self) => {
+	serveAgentsHere(host, self);
 	thingTools(self, AcpSessionKind, {
 		description: "Coding agents: hand work to Claude Code, Codex or Antigravity running in a folder of This device.",
 		instructions: [

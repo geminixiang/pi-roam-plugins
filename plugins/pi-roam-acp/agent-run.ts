@@ -393,7 +393,7 @@ export class AgentRun {
 	}
 }
 
-function optionsOf(options: readonly SessionConfigOption[] | null | undefined): Option[] {
+export function optionsOf(options: readonly SessionConfigOption[] | null | undefined): Option[] {
 	return (options ?? []).flatMap((option) =>
 		option.type !== "select"
 			? []
@@ -410,7 +410,7 @@ function optionsOf(options: readonly SessionConfigOption[] | null | undefined): 
 	);
 }
 
-function toolOf(kind: string): ToolKind {
+export function toolOf(kind: string): ToolKind {
 	switch (kind) {
 		case "read":
 		case "search":
@@ -426,19 +426,19 @@ function toolOf(kind: string): ToolKind {
 	}
 }
 
-const textOf = (content: readonly ToolCallContent[]): string =>
+export const textOf = (content: readonly ToolCallContent[]): string =>
 	content
 		.flatMap((part) => (part.type === "content" && part.content.type === "text" ? [part.content.text] : []))
 		.join("\n")
 		.slice(0, TEXT_MAX);
 
-const changesOf = (content: readonly ToolCallContent[]): FileChange[] =>
+export const changesOf = (content: readonly ToolCallContent[]): FileChange[] =>
 	content.flatMap((part) =>
 		part.type === "diff" ? [{ path: part.path, before: part.oldText ?? "", after: part.newText }] : [],
 	);
 
 /** What a permission is for: the command, else what the call says of itself. */
-function detailOf(call: ToolCallUpdate): string {
+export function detailOf(call: ToolCallUpdate): string {
 	const input = call.rawInput;
 	if (typeof input === "object" && input !== null && "command" in input) {
 		const { command } = input;
@@ -448,7 +448,7 @@ function detailOf(call: ToolCallUpdate): string {
 	return textOf(call.content ?? []);
 }
 
-function wordsOf(error: unknown, stderr: string): string {
+export function wordsOf(error: unknown, stderr: string): string {
 	const said = error instanceof Error ? error.message : String(error);
 	const last = stderr.trim().split("\n").at(-1) ?? "";
 	return /closed|EPIPE|ended/i.test(said) && last !== "" ? `The agent ended: ${last}` : said;

@@ -17,12 +17,14 @@ import {
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { OneThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
+import { serveAgents } from "./agent-server.ts";
 import { AcpSessionKind, RESTING, type Sender } from "./contract.ts";
 import { acpPlugin } from "./plugin.ts";
 import { AcpRuns, serveRuns } from "./runs.ts";
 import { AcpStore, serveStore } from "./store.ts";
 
-export default defineFacet((host) => {
+export default defineFacet((host, facet) => {
+	serveAgents(host, facet, checkDevice);
 	serveStore(host);
 	serveRuns(host);
 	// Held for the server's life: see `runs.ts`.

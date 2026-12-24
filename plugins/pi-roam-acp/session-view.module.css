@@ -253,3 +253,13 @@
 		display: none;
 	}
 }
+
+.permission,
+.stepDetail {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	min-inline-size: 0;
+	-webkit-user-select: text;
+	user-select: text;
+}

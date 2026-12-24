@@ -26,6 +26,30 @@ const answers = {
 		const { text } = prompt[0];
 		stopped = false;
 		if (text === "die") process.exit(1);
+		if (text === "work") {
+			// Two steps at once, then an answer.
+			const think = { type: "text", text: "Look first." };
+			update(sessionId, { sessionUpdate: "agent_thought_chunk", content: think });
+			for (const id of ["w1", "w2"])
+				update(sessionId, { sessionUpdate: "tool_call", toolCallId: id, title: `Read ${id}`, kind: "read" });
+			await sleep(20);
+			for (const id of ["w1", "w2"])
+				update(sessionId, {
+					sessionUpdate: "tool_call_update",
+					toolCallId: id,
+					status: "completed",
+					content: [{ type: "content", content: { type: "text", text: `out ${id}` } }],
+				});
+			await sleep(100);
+			if (stopped) return { stopReason: "cancelled" };
+			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } });
+			return { stopReason: "end_turn" };
+		}
+		if (text === "echo" || prompt.length > 1) {
+			const heard = prompt.map((part) => part.text).join("|");
+			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: heard } });
+			return { stopReason: "end_turn" };
+		}
 		if (text.startsWith("spend")) {
 			const amount = Number(text.split(" ")[1]);
 			update(sessionId, {

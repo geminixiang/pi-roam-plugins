@@ -1,12 +1,17 @@
 // The page: the kind's view and make form, and its sessions in the coding app's rail with a mark while one works.
 import { defineFacet, Pi, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
-import { Recommended, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
+import { Recommended, requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
 import { SessionMark } from "@earendil-works/pi-roam/v1/web/sessions";
+import { toolCard } from "@earendil-works/pi-roam/v1/web/transcript";
+import { CodingAgentKind, PermissionRequest, STEP_TOOL } from "./agent-contract.ts";
+import { AGENT_SETTINGS_READ, AgentMake, AgentSettings } from "./agent-pages.tsx";
 import { type AcpSessionId, AcpSessionKind, SessionView } from "./contract.ts";
 import { messages } from "./messages.ts";
+import { PermissionForm } from "./permission-form.tsx";
 import { SessionMake } from "./session-make.tsx";
 import { SESSION_READ, SessionScreen } from "./session-view.tsx";
+import { stepCard } from "./step-card.tsx";
 
 export default defineFacet((_host, self) => {
 	thingPage(self, AcpSessionKind, {
@@ -23,7 +28,17 @@ export default defineFacet((_host, self) => {
 		],
 		make: { component: SessionMake },
 	});
-	self.contribute(Recommended, [{ place: Pi, kinds: [AcpSessionKind] }]);
+	thingPage(self, CodingAgentKind, {
+		title: messages.message("agentKind"),
+		icon: SmartToyIcon,
+		views: [],
+		configuration: true,
+		make: { component: AgentMake },
+		settings: { component: AgentSettings, read: AGENT_SETTINGS_READ },
+	});
+	toolCard(self, STEP_TOOL, stepCard);
+	requestForm(self, PermissionRequest, PermissionForm);
+	self.contribute(Recommended, [{ place: Pi, kinds: [CodingAgentKind] }]);
 	self.contribute(CodingRailRows, [{ kind: AcpSessionKind.name, mark: Mark }]);
 	self.contribute(Translations, messages.translations);
 });
