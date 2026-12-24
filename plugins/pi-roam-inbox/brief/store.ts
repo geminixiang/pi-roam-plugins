@@ -37,7 +37,7 @@ const Briefs = inboxPlugin.table("briefs", {
 	version: 1,
 	columns: { url: str(), seq: int(), brief: json(Brief, { version: 1 }) },
 	key: ["url"],
-	indexes: { bySeq: ["seq"] },
+	indexes: { by_seq: ["seq"] },
 });
 const SettingsTable = inboxPlugin.table("brief-settings", {
 	version: 1,
