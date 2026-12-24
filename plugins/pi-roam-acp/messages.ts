@@ -1,0 +1,43 @@
+// The texts people read.
+import { acpPlugin } from "./plugin.ts";
+
+export const messages = acpPlugin.messages({
+	en: {
+		kindTitle: "Coding agent",
+		view: "Chat",
+		tickRead: "Read",
+		tickOperate: "Send messages",
+		agent: "Agent",
+		folder: "Folder",
+		chooseFolder: "Choose a folder",
+		thisDeviceOnly: "Coding agents run on This device. Choose a folder there.",
+		placeholder: (name: string) => `Message ${name}…`,
+		starting: (name: string) => `Starting ${name}…`,
+		working: "Working…",
+		thought: "Thought",
+		empty: (name: string) => `Ask ${name} to do something in this folder.`,
+		earlier: "Show earlier",
+		wantsTo: "Needs your permission",
+		options: "Settings",
+		search: "Search",
+	},
+	"zh-Hant": {
+		kindTitle: "程式 Agent",
+		view: "對話",
+		tickRead: "讀取",
+		tickOperate: "傳送訊息",
+		agent: "Agent",
+		folder: "資料夾",
+		chooseFolder: "選擇資料夾",
+		thisDeviceOnly: "程式 Agent 只能在這部裝置上執行，請選擇這部裝置的資料夾。",
+		placeholder: (name: string) => `傳訊息給 ${name}…`,
+		starting: (name: string) => `正在啟動 ${name}…`,
+		working: "工作中…",
+		thought: "思考過程",
+		empty: (name: string) => `請 ${name} 在這個資料夾裡做點什麼。`,
+		earlier: "顯示較早的內容",
+		wantsTo: "需要您的同意",
+		options: "設定",
+		search: "搜尋",
+	},
+});

@@ -1,0 +1,180 @@
+/* A coding agent's session. Elanor's tokens only, so it follows the theme in use. */
+.screen {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-block-size: 0;
+	block-size: 100%;
+}
+
+.scroller {
+	flex: 1;
+	min-block-size: 0;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+
+.rows {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-medium);
+	padding-block: var(--semantic-dimension-space-padding-x-large);
+}
+
+.user {
+	align-self: flex-end;
+	max-inline-size: 85%;
+	padding: var(--semantic-dimension-space-padding-small) var(--semantic-dimension-space-padding-medium);
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.user,
+.answer,
+.detail {
+	-webkit-user-select: text;
+	user-select: text;
+}
+
+.answer {
+	/* The UI's typeface, as Pi Roam's own answers. */
+	--semantic-typography-prose-primary-font-family: var(--semantic-typography-ui-primary-font-family);
+	--semantic-typography-prose-secondary-font-family: var(--semantic-typography-ui-secondary-font-family);
+
+	min-inline-size: 0;
+}
+
+.foot {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-tertiary);
+}
+
+.empty,
+.quiet {
+	margin: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.quiet {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.step {
+	min-inline-size: 0;
+	color: var(--semantic-color-text-secondary);
+	font: var(--semantic-typography-ui-secondary);
+}
+
+.step > summary {
+	padding-block: var(--semantic-dimension-space-padding-x-small);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.step[data-status="failed"] > summary {
+	color: var(--semantic-color-text-negative);
+}
+
+.detail,
+.change pre {
+	max-block-size: 20rem;
+	margin: 0;
+	padding: var(--semantic-dimension-space-padding-small);
+	overflow: auto;
+	border-radius: var(--semantic-dimension-radius-small);
+	background: var(--semantic-color-background-fill-secondary);
+	font-size: 0.8125rem;
+	overflow-wrap: anywhere;
+	white-space: pre-wrap;
+}
+
+.change {
+	margin: 0 0 var(--semantic-dimension-space-gap-small);
+}
+
+.change figcaption {
+	padding-block: var(--semantic-dimension-space-padding-xx-small);
+	overflow-wrap: anywhere;
+}
+
+.change :is(del, ins) {
+	display: block;
+	text-decoration: none;
+}
+
+.change del {
+	color: var(--semantic-color-text-negative);
+}
+
+.change ins {
+	color: var(--semantic-color-text-positive);
+}
+
+.change del::before {
+	content: "- ";
+}
+
+.change ins::before {
+	content: "+ ";
+}
+
+.ask {
+	display: flex;
+	flex-direction: column;
+	gap: var(--semantic-dimension-space-gap-small);
+	padding: var(--semantic-dimension-space-padding-medium);
+	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-warning);
+	border-radius: var(--semantic-dimension-radius-medium);
+	overflow-wrap: anywhere;
+}
+
+.answers {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--semantic-dimension-space-gap-small);
+}
+
+.answers > button {
+	max-inline-size: 100%;
+}
+
+@media (pointer: coarse) {
+	.answers > button,
+	.step > summary {
+		min-block-size: 2.75rem;
+	}
+
+	.step > summary {
+		padding-block: var(--semantic-dimension-space-padding-medium);
+	}
+}
+
+.pickers {
+	margin: 0;
+	padding: 0;
+	border: 0;
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-medium);
+	min-inline-size: 0;
+}
+
+.folder {
+	margin-inline-start: auto;
+	overflow: hidden;
+	color: var(--semantic-color-text-secondary);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

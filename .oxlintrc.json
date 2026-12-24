@@ -13,7 +13,32 @@
 		"react/rules-of-hooks": "error",
 		"react/exhaustive-deps": "error",
 		"react/react-in-jsx-scope": "off",
-		"import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }],
-		"typescript/consistent-type-imports": "error"
-	}
+		"import/no-unassigned-import": [
+			"error",
+			{
+				"allow": ["**/*.css"]
+			}
+		],
+		"typescript/consistent-type-imports": "error",
+		"typescript/consistent-return": "off"
+	},
+	"overrides": [
+		{
+			"files": ["**/test/**"],
+			"rules": {
+				"typescript/no-floating-promises": [
+					"error",
+					{
+						"allowForKnownSafeCalls": [
+							{
+								"from": "package",
+								"name": ["it", "test", "describe"],
+								"package": "node:test"
+							}
+						]
+					}
+				]
+			}
+		}
+	]
 }
