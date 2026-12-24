@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.4]
+
+- A permission prompt, a step or a history too long to show whole says so, and how much is missing. It was cut without a word.
+
 ## [0.4.3]
 
 - Adding an agent no longer empties the page (React error 185).

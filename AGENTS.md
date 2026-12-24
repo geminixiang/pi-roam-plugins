@@ -1,6 +1,7 @@
 # Working on these plugins
 
 - No comments in code. Say it with names, files and folders.
+- Never cut text silently, for a person or a model. Give it whole; where a limit forces a cut, say at the start how much is missing.
 - `npm run check` and `npm test` must pass before a commit. A pre-push hook runs both.
 
 ## Updating without breaking a running Pi

@@ -32,6 +32,7 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
 import { CodingAgentKind, LAUNCH, Launch, PermissionRequest, STEP_TOOL, StepArgs } from "./contract.ts";
+import { startOf } from "../acp/long-text.ts";
 import { AGENT_TITLES } from "../acp/agents.ts";
 import { AgentChat, type Pipe, type Step } from "../acp/chat-client.ts";
 import type { AgentName } from "../acp/types.ts";
@@ -311,8 +312,8 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 				const model = (await api.agent(context)).model?.provider ?? "";
 				const input = {
 					agent: agents.get(model) ?? "claude",
-					title: title.slice(0, 2_000),
-					detail: detail.slice(0, 20_000),
+					title: startOf(title, 2_000),
+					detail: startOf(detail, 20_000),
 					changes,
 					answers,
 				};
@@ -328,7 +329,7 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 			}
 			steps.delete(id);
 			return {
-				output: [{ type: "text", text: step.text.slice(0, OUTPUT_MAX) || step.title || "Done" }],
+				output: [{ type: "text", text: startOf(step.text, OUTPUT_MAX) || step.title || "Done" }],
 				details: { changes: step.changes },
 				isError: step.status === "failed",
 			};

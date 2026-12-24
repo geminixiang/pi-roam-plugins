@@ -1,4 +1,5 @@
 import type { SessionConfigOption, ToolCallContent, ToolCallUpdate } from "@agentclientprotocol/sdk/unstable";
+import { startOf } from "./long-text.ts";
 import type { FileChange, Option, ToolKind } from "./types.ts";
 
 const TEXT_MAX = 200_000;
@@ -37,10 +38,12 @@ export function toolOf(kind: string): ToolKind {
 }
 
 export const textOf = (content: readonly ToolCallContent[]): string =>
-	content
-		.flatMap((part) => (part.type === "content" && part.content.type === "text" ? [part.content.text] : []))
-		.join("\n")
-		.slice(0, TEXT_MAX);
+	startOf(
+		content
+			.flatMap((part) => (part.type === "content" && part.content.type === "text" ? [part.content.text] : []))
+			.join("\n"),
+		TEXT_MAX,
+	);
 
 export const changesOf = (content: readonly ToolCallContent[]): FileChange[] =>
 	content.flatMap((part) =>

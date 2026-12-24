@@ -8,6 +8,7 @@ import {
 	type Api,
 } from "@earendil-works/pi-roam/v1/worker";
 import { ALLOW_ALL, STEP_TOOL, type StepArgs } from "./contract.ts";
+import { endOf } from "../acp/long-text.ts";
 import type { AgentChat, Choice, Step, TurnEvent } from "../acp/chat-client.ts";
 
 export type Turn = {
@@ -199,7 +200,7 @@ function saidOf(fresh: readonly Message[], all: readonly Message[], own: string)
 		: [
 				{
 					type: "text",
-					text: `<conversation_so_far>\n${record.slice(-HISTORY_MAX)}\n</conversation_so_far>`,
+					text: `<conversation_so_far>\n${endOf(record, HISTORY_MAX)}\n</conversation_so_far>`,
 				},
 				...content,
 			];

@@ -1,7 +1,6 @@
 import type { Item } from "../contract.ts";
 import { type CloudEvent, isRecord } from "./cloud-event.ts";
 
-const TITLE_MAX = 300;
 const TITLES = ["title", "summary", "content", "note"] as const;
 
 export function summaryOf(seq: number, event: CloudEvent): Item {
@@ -13,7 +12,7 @@ export function summaryOf(seq: number, event: CloudEvent): Item {
 		source: event.source,
 		type: event.type,
 		subject: event.subject ?? "",
-		title: line.slice(0, TITLE_MAX),
+		title: line,
 		url: webAddress(data.url),
 		time: event.time ?? "",
 	};
