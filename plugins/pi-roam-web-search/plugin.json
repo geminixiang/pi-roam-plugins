@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.websearch",
+	"version": "0.1.0",
+	"title": "Web Search",
+	"description": "Search the web through CLIProxyAPI.",
+	"icon": "search",
+	"requires": ["pi.harness"]
+}

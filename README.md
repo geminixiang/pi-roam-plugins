@@ -10,6 +10,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | [Inbox](plugins/pi-roam-inbox)           | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
 | [Dictation](plugins/pi-roam-dictation)   | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
 | [IME Enter](plugins/pi-roam-ime)         | The Enter that picks a word in an input method never sends the message                                                                   |
+| [Web Search](plugins/pi-roam-web-search) | Native web search through CLIProxyAPI                                                                                                    |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">
