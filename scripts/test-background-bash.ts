@@ -3,7 +3,16 @@ import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
-import { BACKGROUND_CONTEXT as context, idOf, sessionOf, ThingsList, until, uuidv7 } from "@earendil-works/pi-roam/v1";
+import {
+	BACKGROUND_CONTEXT as context,
+	type Ctx,
+	type PiRoamPrincipal,
+	idOf,
+	sessionOf,
+	ThingsList,
+	until,
+	uuidv7,
+} from "@earendil-works/pi-roam/v1";
 import {
 	attachTerminal,
 	closeTerminal,
@@ -19,6 +28,7 @@ import {
 	owner,
 	TEST_MODEL_PROVIDER,
 	testModelProvider,
+	type TestServer,
 	testServer,
 	within,
 } from "@earendil-works/pi-roam/v1/testing";
@@ -35,16 +45,20 @@ const daemon = join(
 const scope = uuidv7();
 const connect = () => new Connection({ command: ["/usr/bin/env", "-i", `HOME=${root}`, "PATH=/usr/bin:/bin", daemon] });
 let machine = connect();
-let server;
-const run = (work) => server.host.root(work, context);
+let server: TestServer | undefined;
+const run = <T>(work: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => {
+	assert.ok(server);
+	return server.host.root(work, context);
+};
 
 async function sessionTarget() {
+	assert.ok(server);
 	const by = await owner(server, context);
 	const workspace = await run(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx));
 	const provider = await testModelProvider(server, { workspace, by, script: ["Received task result."] }, context);
 	return run(async (ctx) => {
 		const things = await ctx.get(Things, {});
-		const model = { provider, model: ids.model("faux-1"), thinking: "off" };
+		const model = { provider, model: ids.model("faux-1"), thinking: "off" as const };
 		const session = sessionOf(
 			(
 				await makeWorkspace(
@@ -57,20 +71,24 @@ async function sessionTarget() {
 		);
 		const agents = await ctx.get(ThingsList, { workspace: session, kind: AgentKind.name, from: "" });
 		const [row] = (await until(agents.list, (v) => v.rows.length > 0, within("agent", ctx))).rows;
-		const agent = await ctx.get(AgentKind.contract, { workspace: session, thing: idOf(AgentKind, row) });
+		const thing = idOf(AgentKind, row);
+		assert.ok(thing);
+		const agent = await ctx.get(AgentKind.contract, { workspace: session, thing });
 		const conversation = await until(agent.main, (v) => v !== null, within("conversation", ctx));
+		assert.ok(conversation);
 		return { session, conversation };
 	});
 }
 
-async function deliver({ session, conversation, id }, code) {
+type Target = Awaited<ReturnType<typeof sessionTarget>>;
+async function deliver({ session, conversation, id }: Target & { id: string }, code: number) {
 	await run(async (ctx) => {
 		const control = await ctx.get(SessionControl, { session });
 		await control.send(
 			{
 				conversation,
 				text: `Task ${id} exited with code ${code}.`,
-				author: { kind: "plugin", plugin: "geminixiang.bgprobe", name: "Background task" },
+				author: { kind: "plugin", plugin: ids.plugin("geminixiang.bgprobe"), name: "Background task" },
 				requestId: `bg:${id}:exit`,
 				whenBusy: "followUp",
 			},
@@ -79,7 +97,7 @@ async function deliver({ session, conversation, id }, code) {
 	});
 }
 
-async function checkReplies({ session, conversation }, count) {
+async function checkReplies({ session, conversation }: Target, count: number) {
 	for (let i = 0; i < 100; i++) {
 		const result = await run(async (ctx) =>
 			(await ctx.get(SessionControl, { session })).answer({ conversation, entries: 50 }, ctx),
@@ -87,6 +105,7 @@ async function checkReplies({ session, conversation }, count) {
 		if (result.state === "idle" && result.answers.length >= count) {
 			assert.equal(result.answers.length, count);
 			for (const answer of result.answers) {
+				assert.equal(answer.author?.kind, "plugin");
 				assert.equal(answer.author.plugin, "geminixiang.bgprobe");
 				assert.equal(answer.text, "Received task result.");
 			}
@@ -97,7 +116,7 @@ async function checkReplies({ session, conversation }, count) {
 	assert.fail("No completion reply");
 }
 
-async function start(command, id) {
+async function start(command: string, id: string) {
 	const task = await openTerminal(machine, {
 		cwd: root,
 		argv: ["/bin/bash", "-c", command],
@@ -107,15 +126,15 @@ async function start(command, id) {
 		onData: () => {},
 	});
 	assert.ok(task.kept);
-	return task;
+	return { kept: task.kept, exited: task.exited, pid: task.pid };
 }
 
-async function waitForExit(pid) {
+async function waitForExit(pid: number) {
 	for (let i = 0; i < 50; i++) {
 		try {
 			process.kill(pid, 0);
 		} catch (error) {
-			if (error.code === "ESRCH") return;
+			if (error instanceof Error && "code" in error && error.code === "ESRCH") return;
 			throw error;
 		}
 		await delay(100);
@@ -124,6 +143,7 @@ async function waitForExit(pid) {
 }
 
 async function restart() {
+	assert.ok(server);
 	await machine.close();
 	server = await server.restart(context);
 	machine = connect();
@@ -138,18 +158,21 @@ try {
 	);
 	void task.exited.catch(() => {});
 	const file = join(root, "task.json");
-	await writeFile(file, JSON.stringify({ ...target, id: task.kept }));
+	const saved = { ...target, id: task.kept };
+	await writeFile(file, JSON.stringify(saved));
 	await restart();
-	const record = JSON.parse(await readFile(file, "utf8"));
+	const record: unknown = JSON.parse(await readFile(file, "utf8"));
+	assert.deepEqual(record, saved);
 	const [live] = await listTerminals(machine, scope);
 	assert.equal(live.id, record.id);
 	assert.equal(live.exitCode, null);
-	const output = [];
+	const output: Buffer[] = [];
 	const attached = await attachTerminal(machine, {
 		scope,
 		id: record.id,
 		onData: (bytes) => output.push(Buffer.from(bytes)),
 	});
+	assert.ok(attached.attached);
 	assert.equal(attached.attached.skipped, 0);
 	await writeFile(join(root, "release"), "");
 	const code = await attached.exited;

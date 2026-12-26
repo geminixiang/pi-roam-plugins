@@ -1,7 +1,8 @@
 import { createInterface } from "node:readline";
-const say = (message) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const update = (sessionId, change) => say({ method: "session/update", params: { sessionId, update: change } });
+const say = (message: object) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...message })}\n`);
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+const update = (sessionId: string, change: object) =>
+	say({ method: "session/update", params: { sessionId, update: change } });
 let model = "a";
 let mode = process.argv[2];
 const options = () => [
@@ -27,7 +28,16 @@ const options = () => [
 			]
 		: []),
 ];
-const asked = new Map();
+type Permission = { outcome: { optionId?: string } };
+type Config = { configId: string; value: string };
+type Prompt = { sessionId: string; prompt: [{ text: string }, ...{ text?: string }[]] };
+type Packet = { id?: string | number } & (
+	| { method?: undefined; id: string | number; result: Permission }
+	| { method: "initialize" | "session/new" | "session/resume" | "session/cancel" }
+	| { method: "session/set_config_option"; params: Config }
+	| { method: "session/prompt"; params: Prompt }
+);
+const asked = new Map<string | number, (result: Permission) => void>();
 let stopped = false;
 const answers = {
 	initialize: () => ({ protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } }),
@@ -36,12 +46,12 @@ const answers = {
 		model = "b";
 		return { configOptions: options() };
 	},
-	"session/set_config_option": ({ configId, value }) => {
+	"session/set_config_option": ({ configId, value }: Config) => {
 		if (configId === "model") model = value;
 		if (configId === "mode" && mode !== "locked") mode = value;
 		return { configOptions: options() };
 	},
-	"session/prompt": async ({ sessionId, prompt }) => {
+	"session/prompt": async ({ sessionId, prompt }: Prompt) => {
 		const { text } = prompt[0];
 		stopped = false;
 		if (text === "die") process.exit(1);
@@ -106,7 +116,7 @@ const answers = {
 		if (text === "edit" || text === "edit then cancel") {
 			const toolCall = { toolCallId: "t1", title: "Edit a.txt" };
 			update(sessionId, { sessionUpdate: "tool_call", ...toolCall, status: "pending" });
-			const { outcome } = await new Promise((resolve) => {
+			const { outcome } = await new Promise<Permission>((resolve) => {
 				asked.set("ask", resolve);
 				say({
 					id: "ask",
@@ -139,9 +149,21 @@ const answers = {
 	},
 };
 createInterface({ input: process.stdin }).on("line", async (line) => {
-	const { id, method, params, result } = JSON.parse(line);
-	if (method === undefined) return asked.get(id)?.(result);
+	const packet: Packet = JSON.parse(line);
+	const { id, method } = packet;
+	if (method === undefined) return asked.get(packet.id)?.(packet.result);
 	if (method === "session/cancel") stopped = true;
-	const answer = answers[method];
-	if (id !== undefined && answer !== undefined) say({ id, result: await answer(params) });
+	if (id === undefined) return;
+	switch (method) {
+		case "initialize":
+		case "session/new":
+		case "session/resume":
+			say({ id, result: answers[method]() });
+			break;
+		case "session/set_config_option":
+			say({ id, result: answers[method](packet.params) });
+			break;
+		case "session/prompt":
+			say({ id, result: await answers[method](packet.params) });
+	}
 });

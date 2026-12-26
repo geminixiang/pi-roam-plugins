@@ -8,7 +8,7 @@ import { AgentChat, type Pipe, type Step } from "../../acp/chat-client.ts";
 import { pipeTo } from "../../acp/process-pipe.ts";
 import { respond } from "../../provider/stream-response.ts";
 
-const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.ts", import.meta.url));
 const model: Model<Api> = {
 	id: "a",
 	name: "A",

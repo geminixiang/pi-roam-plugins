@@ -13,11 +13,18 @@ const kept = findings.filter(({ text }) => !VERSION_KEPT_IN_PLUGIN_JSON_ONLY.tes
 for (const finding of kept) console.error(JSON.stringify(finding));
 process.exit(kept.length > 0 ? 1 : 0);
 
-function parsed(text) {
+function parsed(text: string) {
 	try {
-		const answer = JSON.parse(text);
-		const list = Array.isArray(answer) ? answer : answer.findings;
-		return Array.isArray(list) ? list : undefined;
+		const answer: unknown = JSON.parse(text);
+		const list = answer && typeof answer === "object" && "findings" in answer ? answer.findings : answer;
+		if (!Array.isArray(list)) return undefined;
+		const items: unknown[] = list;
+		return items.every(
+			(item): item is { text: string } =>
+				!!item && typeof item === "object" && "text" in item && typeof item.text === "string",
+		)
+			? items
+			: undefined;
 	} catch {
 		return undefined;
 	}

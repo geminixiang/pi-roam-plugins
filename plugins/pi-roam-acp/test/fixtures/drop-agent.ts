@@ -1,7 +1,13 @@
 import { appendFileSync, existsSync } from "node:fs";
 import { createInterface } from "node:readline";
+type Request = { id?: string | number } & (
+	| { method: "initialize" | "session/new" | "session/resume"; params?: unknown }
+	| { method: "session/set_config_option"; params: { configId: string; value: string } }
+	| { method: "session/prompt"; params: { sessionId: string; prompt: { text?: string }[] } }
+);
 const file = process.argv[2];
-const send = (data) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...data })}\n`);
+if (file === undefined) throw new Error("Missing log path");
+const send = (data: object) => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...data })}\n`);
 let effort = "medium";
 const options = () => ({
 	configOptions: [
@@ -15,8 +21,8 @@ const options = () => ({
 	],
 });
 createInterface({ input: process.stdin }).on("line", (line) => {
-	const { id, method, params } = JSON.parse(line);
-	const reply = (result) => send({ id, result });
+	const { id, method, params }: Request = JSON.parse(line);
+	const reply = (result: object) => send({ id, result });
 	switch (method) {
 		case "initialize":
 			return reply({ protocolVersion: 1, agentCapabilities: { sessionCapabilities: { resume: {} } } });

@@ -34,7 +34,7 @@ import {
 import { type AcpSessionId, AcpSessionKind } from "../../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
-const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.ts", import.meta.url));
 
 const PATH = process.env.PATH;
 
@@ -146,7 +146,7 @@ it("keeps archive separate from stopping and reveals new work", async () => {
 for (const prompt of ["normal", "disconnect"])
 	it(`native provider submits once at the requested effort: ${prompt}`, async () => {
 		const file = path.join(folder, "effects");
-		const fixture = fileURLToPath(new URL("../fixtures/drop-agent.mjs", import.meta.url));
+		const fixture = fileURLToPath(new URL("../fixtures/drop-agent.ts", import.meta.url));
 		await writeFile(path.join(folder, "agy"), `#!/bin/sh\nexec "${process.execPath}" "${fixture}" "${file}"\n`);
 		const ann = await owner(t, context);
 		const by = { kind: "person", person: ann.person } as const;

@@ -23,6 +23,6 @@ Relative to the installed `@earendil-works/pi-roam` package, compare `plugins/su
 
 ## Shared implementation
 
-Edit `shared/activity/`, then run `node scripts/sync-activity.mjs`. Each independently loaded plugin bundles its own copy; `npm run check` rejects drift. Keep the plugin-specific mapping, permissions and data access outside the shared view. In the mobile test show ACP, Background Tasks and Subagents together.
+Edit `shared/activity/`, then run `node scripts/sync-activity.ts`. Each independently loaded plugin bundles its own copy; `npm run check` rejects drift. Keep the plugin-specific mapping, permissions and data access outside the shared view. In the mobile test show ACP, Background Tasks and Subagents together.
 
 Open a native subagent in a side tab and switch to a second one before closing both. Each tab mounts its own composer. Assert that each session chip occurs exactly once throughout, and that the subagent pane has none. Scope the chip to the main conversation before subscribing to its task data.

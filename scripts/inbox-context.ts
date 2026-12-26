@@ -2,7 +2,7 @@ import { verifiedThread } from "../plugins/pi-roam-inbox/brief/context.ts";
 import { readGitHub } from "../plugins/pi-roam-inbox/brief/github.ts";
 const [url, ...options] = process.argv.slice(2);
 if (!url || options.some((x) => x !== "--full")) {
-	console.error("Usage: node scripts/inbox-context.mjs <GitHub URL> [--full]");
+	console.error("Usage: node scripts/inbox-context.ts <GitHub URL> [--full]");
 	process.exitCode = 2;
 } else {
 	try {
@@ -21,7 +21,7 @@ if (!url || options.some((x) => x !== "--full")) {
 			),
 		);
 	} catch (error) {
-		console.error("Not verified:", error.message);
+		console.error("Not verified:", error instanceof Error ? error.message : String(error));
 		process.exitCode = 1;
 	}
 }

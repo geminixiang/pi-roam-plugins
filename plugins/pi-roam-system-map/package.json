@@ -17,7 +17,7 @@
 		"./contract": "./contract.ts"
 	},
 	"scripts": {
-		"check": "tsc -p . && node ../../scripts/check-plugin.mjs",
+		"check": "tsc -p . && node ../../scripts/check-plugin.ts",
 		"test": "node --disable-warning=ExperimentalWarning --import @earendil-works/pi-roam/v1/testing/register --test --test-timeout=60000 test/*.test.ts"
 	},
 	"devDependencies": {

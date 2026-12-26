@@ -7,7 +7,7 @@ import { pipeTo } from "../../acp/process-pipe.ts";
 
 const folder = tmpdir();
 function open(mode: string) {
-	const file = fileURLToPath(new URL("../fixtures/restore-agent.mjs", import.meta.url));
+	const file = fileURLToPath(new URL("../fixtures/restore-agent.ts", import.meta.url));
 	return pipeTo(process.execPath, [file, mode], { cwd: folder, env: {} });
 }
 

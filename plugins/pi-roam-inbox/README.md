@@ -37,6 +37,6 @@ A subscription starts at the moment it is made: older events stay in mgrd.
 
 ## Check a thread without a model
 
-From the repository root, run `node scripts/inbox-context.mjs 'https://github.com/earendil-works/pi/issues/13531' --full` with Node 26 and an authenticated `gh`. Omit `--full` for metadata and selected timeline events only. The script reads GitHub without posting, saving a report or sending data to a model. Output may contain private or untrusted text.
+From the repository root, run `node scripts/inbox-context.ts 'https://github.com/earendil-works/pi/issues/13531' --full` with Node 26 and an authenticated `gh`. Omit `--full` for metadata and selected timeline events only. The script reads GitHub without posting, saving a report or sending data to a model. Output may contain private or untrusted text.
 
 Both the script and the Inbox reader check issue metadata before and after reading. They retry once on a changed timestamp, state or mismatched comment count. This is not an atomic snapshot. Linked threads, CI runs and deployment state are not fetched automatically.

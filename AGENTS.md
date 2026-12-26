@@ -1,5 +1,6 @@
 # Working on these plugins
 
+- Use ESM TypeScript (`.ts` or `.tsx`) throughout, including scripts and test fixtures. Run scripts directly with Node. Do not add `.mjs` or `.cjs` files.
 - No comments in code. Say it with names, files and folders.
 - Never cut text silently, for a person or a model. Give it whole; where a limit forces a cut, say at the start how much is missing.
 - `npm run check` and `npm test` must pass before a commit. A pre-push hook runs both.

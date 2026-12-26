@@ -32,7 +32,7 @@ This adds every plugin above. Turn off the ones you don't want on the Plugins pa
 
 ## Develop
 
-Needs Node 26.15.1 or newer. The development and test baseline is Pi Roam 1.12.0.
+Needs Node 26.15.1 or newer. The development and test baseline is Pi Roam 1.12.0. Use TypeScript with ES modules for source, scripts and test fixtures. Run scripts directly with Node, for example `node scripts/sync-activity.ts --check`.
 
 ```sh
 npm install --ignore-scripts

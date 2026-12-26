@@ -6,7 +6,7 @@ import { epochNow } from "@earendil-works/pi-roam/v1";
 import { AgentRun, type RunHost } from "../../legacy/agent-run.ts";
 import { type Item, type Live, NO_USAGE } from "../../contract.ts";
 
-const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.mjs", import.meta.url));
+const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.ts", import.meta.url));
 let run: AgentRun;
 afterEach(() => run.close());
 
@@ -173,7 +173,7 @@ it("never starts a YOLO prompt stopped during startup", async () => {
 });
 
 function restoring(mode: string) {
-	const file = fileURLToPath(new URL("../fixtures/restore-agent.mjs", import.meta.url));
+	const file = fileURLToPath(new URL("../fixtures/restore-agent.ts", import.meta.url));
 	return start({ resume: "saved", program: async () => ({ file: process.execPath, args: [file, mode], env: {} }) });
 }
 
