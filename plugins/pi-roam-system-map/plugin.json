@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.systemmap",
+	"title": "System Map",
+	"version": "0.1.2",
+	"description": "Explore service paths, record readings and share a system diagram with your agent.",
+	"icon": "layers",
+	"requires": ["pi.harness"]
+}
