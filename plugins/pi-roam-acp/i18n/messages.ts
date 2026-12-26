@@ -63,8 +63,8 @@ export const messages = acpPlugin.messages({
 		tickReport: "Report its limits",
 		agentKind: "ACP Agent",
 		makeIntro:
-			"Connects an agent on this device over ACP (Agent Client Protocol). Adds its models to the model picker of every chat. You do this once per agent. It works without asking (YOLO) until you pick another mode.",
-		needs: (command: string) => `Uses the \`${command}\` command on this device, with the login it already has.`,
+			"Adds an ACP agent to the model picker. The agent runs on the machine of the chat folder. Permission requests appear in the Inbox.",
+		needs: (command: string) => `Uses the \`${command}\` command and login on the selected machine.`,
 		adding: (name: string) => `Asking ${name} for its models. The first time can take a minute or two.`,
 		addedAlready: (name: string) =>
 			`${name} is added already: pick its models in any chat. Add it again only to use it in another mode.`,
@@ -76,8 +76,6 @@ export const messages = acpPlugin.messages({
 		useAgent: (name: string) => `${name} is connected over ACP. Pick one of its models`,
 		addAgent: (name: string) => `Add ${name} over ACP`,
 		mode: "Mode",
-		allowAll: "Allow everything (YOLO)",
-		allowAllShort: "YOLO",
 		running: (title: string) => title,
 		changes: "Changes",
 		step: "Worked",
@@ -143,9 +141,8 @@ export const messages = acpPlugin.messages({
 		tickConfigure: "設定",
 		tickReport: "回報自身限制",
 		agentKind: "ACP Agent",
-		makeIntro:
-			"透過 ACP（Agent Client Protocol）連接這部裝置上的 Agent。加入後，每個對話的模型選單都會多出它的模型。每個 Agent 只要加一次。預設全部允許（YOLO），隨時可以改模式。",
-		needs: (command: string) => `會使用這部裝置上的 \`${command}\` 指令，以及它現有的登入。`,
+		makeIntro: "將 ACP Agent 加入模型選單。Agent 在對話資料夾所在的機器上執行。權限要求會顯示在收件匣中。",
+		needs: (command: string) => `會使用所選機器上的 \`${command}\` 指令，以及它現有的登入。`,
 		adding: (name: string) => `正在向 ${name} 取得模型清單，第一次可能需要一兩分鐘。`,
 		addedAlready: (name: string) =>
 			`${name} 已經加過了，在任何對話的模型選單都能選它。只有想用不同模式時，才需要再加一個。`,
@@ -156,8 +153,6 @@ export const messages = acpPlugin.messages({
 		useAgent: (name: string) => `${name} 已透過 ACP 連接，按一下選模型`,
 		addAgent: (name: string) => `透過 ACP 加入 ${name}`,
 		mode: "模式",
-		allowAll: "全部允許（YOLO）",
-		allowAllShort: "YOLO",
 		running: (title: string) => title,
 		changes: "變更",
 		step: "已處理",

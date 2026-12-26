@@ -22,7 +22,7 @@ const Choice = obj({ value: str(), name: str() });
 
 export const ALLOW_ALL = "allow-all";
 
-export const NEVER_ASK: readonly string[] = ["bypassPermissions", "agent-full-access", "yolo"];
+export const NEVER_ASK: readonly string[] = [ALLOW_ALL, "bypassPermissions", "agent-full-access", "yolo"];
 
 export const AgentSetup = obj({
 	agent: AgentName,
@@ -61,7 +61,7 @@ export const ACP_API = "agent-client-protocol";
 export const providerTypeOf = (agent: AgentName) => `acp-${agent}` as ProviderTypeId;
 
 export const LAUNCH = "ACP_LAUNCH";
-export const Launch = obj({ thing: str(), argv: arr(str()), env: str(), mode: str() });
+export const Launch = obj({ thing: str(), device: str(), agent: AgentName, mode: str() });
 
 export const STEP_TOOL = "coding_agent_step";
 export const StepArgs = obj({ step: str(), title: str(), kind: ToolKind });

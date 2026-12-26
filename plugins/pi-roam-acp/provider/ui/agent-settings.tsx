@@ -23,7 +23,6 @@ import { type CodingAgentId, CodingAgentKind } from "../contract.ts";
 import { AGENT_NAMES, AGENT_TITLES, COMMANDS } from "../../acp/agents.ts";
 import type { AgentName } from "../../acp/types.ts";
 import { messages } from "../../i18n/messages.ts";
-import { useModeName } from "./mode-picker.tsx";
 
 const AGENT = ["agent"] as const;
 const NONE: readonly AgentName[] = [];
@@ -114,7 +113,6 @@ export function AgentSettings({
 	const { t } = useMessages(messages);
 	const action = useAction(held);
 	const { agent, mode, modes, models, modelsRefreshedAt } = held.data;
-	const nameOf = useModeName();
 	const configure = readOnly ? undefined : held.can.configure;
 	const manage = readOnly ? undefined : held.can.manage;
 	return (
@@ -132,7 +130,7 @@ export function AgentSettings({
 								? undefined
 								: (next) => action.run((ctx) => configure.setMode({ mode: next }, ctx))
 						}
-						options={modes.map((one) => ({ value: one.value, label: nameOf(one) }))}
+						options={modes.map((one) => ({ value: one.value, label: one.name }))}
 						presentation="dropdown"
 						value={mode}
 					/>

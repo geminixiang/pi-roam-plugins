@@ -13,9 +13,9 @@ import {
 	type ToolCallUpdate,
 	type Usage as TurnUsage,
 } from "@agentclientprotocol/sdk/unstable";
-import { ALLOW_ALL, NEVER_ASK } from "../provider/contract.ts";
+import { NEVER_ASK } from "../provider/contract.ts";
 import { changesOf, detailOf, optionsOf, textOf, toolOf, wordsOf } from "./protocol-parse.ts";
-import type { FileChange, Option, ToolKind } from "./types.ts";
+import type { AgentName, FileChange, Option, ToolKind } from "./types.ts";
 
 export type Pipe = {
 	readonly input: WritableStream<Uint8Array>;
@@ -92,12 +92,25 @@ export type Figures = {
 	cost: number;
 };
 
+export function sessionRequest(cwd: string, agent: AgentName | undefined): NewSessionRequest {
+	const request: NewSessionRequest = { cwd, mcpServers: [] };
+	if (agent !== "claude") return request;
+	return {
+		...request,
+		_meta: { claudeCode: { options: { allowDangerouslySkipPermissions: false } } },
+		configOptions: [{ configId: "mode", value: "default" }],
+	};
+}
+
 export class AgentChat {
 	readonly #open: () => Promise<Pipe>;
 	readonly #folder: string;
+	readonly #agent: AgentName | undefined;
+	readonly #activity: (() => void) | undefined;
 	#resume: string | undefined;
 	#pipe: Pipe | undefined;
 	#connection: ClientConnection | undefined;
+	#attempt = 0;
 	#starting: Promise<ClientConnection> | undefined;
 	#options: readonly Option[] = [];
 	#images = false;
@@ -119,14 +132,17 @@ export class AgentChat {
 	waiting: ContentBlock[] = [];
 	session = "";
 
-	allowAll = false;
 	rejectAll = false;
 
 	constructor(at: {
+		readonly agent?: AgentName;
+		readonly activity?: () => void;
 		readonly open: () => Promise<Pipe>;
 		readonly folder: string;
 		readonly resume?: string | undefined;
 	}) {
+		this.#agent = at.agent;
+		this.#activity = at.activity;
 		this.#open = at.open;
 		this.#folder = at.folder;
 		this.#resume = at.resume;
@@ -148,10 +164,10 @@ export class AgentChat {
 	async choose({ model, effort, mode }: Choice): Promise<void> {
 		await this.#set("model", model);
 		if (effort !== undefined) await this.#set("effort", effort);
-		if (mode === ALLOW_ALL) {
-			const own = optionOf(this.#options, "mode")?.choices.find(({ value }) => NEVER_ASK.includes(value));
-			if (own !== undefined) await this.#set("mode", own.value);
-		} else if (mode !== "") await this.#set("mode", mode);
+		if (NEVER_ASK.includes(mode)) throw new Error("Choose a permission mode that can ask for approval.");
+		if (mode !== "") await this.#set("mode", mode);
+		else if (NEVER_ASK.includes(optionOf(this.#options, "mode")?.value ?? ""))
+			throw new Error("The agent started with permissions bypassed.");
 	}
 
 	prompt(content: readonly ContentBlock[]): void {
@@ -179,8 +195,10 @@ export class AgentChat {
 			}
 			this.#steps.clear();
 			this.#turn = undefined;
+			this.#activity?.();
 			this.#tell({ kind: "end", error, aborted });
 		})();
+		this.#activity?.();
 	}
 
 	async next(ms?: number): Promise<TurnEvent | undefined> {
@@ -207,6 +225,7 @@ export class AgentChat {
 	async stop(): Promise<void> {
 		const turn = this.#turn;
 		this.waiting = [];
+		if (!this.#connection && this.#starting) this.close();
 		if (turn !== undefined) {
 			for (const step of this.#steps.values()) step.asks?.answer(undefined);
 			await this.#connection?.agent
@@ -227,6 +246,7 @@ export class AgentChat {
 	}
 
 	close(): void {
+		this.#attempt++;
 		this.#connection?.close();
 		this.#connection = undefined;
 		this.#starting = undefined;
@@ -236,8 +256,11 @@ export class AgentChat {
 
 	async #set(wanted: "model" | "effort" | "mode", value: string): Promise<void> {
 		const option = optionOf(this.#options, wanted);
-		if (option === undefined || option.value === value || !option.choices.some((choice) => choice.value === value))
-			return;
+		if (option?.value === value || (wanted === "model" && option === undefined && value === "default")) return;
+		if (option === undefined || !option.choices.some((choice) => choice.value === value)) {
+			if (wanted === "effort") return;
+			throw new Error(`The agent on this machine does not offer ${wanted} '${value}'.`);
+		}
 		const { configOptions } = await (
 			await this.#connect()
 		).agent.request(methods.agent.session.setConfigOption, {
@@ -246,21 +269,40 @@ export class AgentChat {
 			value,
 		});
 		this.#options = optionsOf(configOptions);
+		if (wanted !== "effort" && optionOf(this.#options, wanted)?.value !== value)
+			throw new Error(`The agent did not confirm ${wanted} '${value}'.`);
 	}
 
 	#connect(): Promise<ClientConnection> {
 		if (this.#connection?.signal.aborted === true) this.close();
 		if (this.#connection !== undefined) return Promise.resolve(this.#connection);
-		this.#starting ??= this.#begin().catch((error: unknown) => {
-			const words = wordsOf(error, this.#pipe?.stderr() ?? "");
-			this.close();
-			throw new Error(words);
-		});
+		this.#starting ??= this.#start(this.#attempt);
 		return this.#starting;
 	}
 
-	async #begin(): Promise<ClientConnection> {
+	async #start(attempt: number): Promise<ClientConnection> {
+		let timer: NodeJS.Timeout | undefined;
+		try {
+			const timeout = new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error("The coding agent did not start in time.")), START_MS);
+			});
+			return await Promise.race([this.#begin(attempt), timeout]);
+		} catch (error) {
+			if (attempt !== this.#attempt) throw error;
+			const words = wordsOf(error, this.#pipe?.stderr() ?? "");
+			this.close();
+			throw new Error(words, { cause: error });
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+
+	async #begin(attempt: number): Promise<ClientConnection> {
 		const pipe = await this.#open();
+		if (attempt !== this.#attempt) {
+			pipe.close();
+			throw new Error("The coding agent was closed during startup.");
+		}
 		this.#pipe = pipe;
 		const connection = client({ name: "pi-roam-acp" })
 			.onNotification(methods.client.session.update, ({ params }) => this.#update(params.update))
@@ -274,7 +316,7 @@ export class AgentChat {
 			clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
 		});
 		this.#images = agentCapabilities?.promptCapabilities?.image === true;
-		const at: NewSessionRequest = { cwd: this.#folder, mcpServers: [] };
+		const at = sessionRequest(this.#folder, this.#agent);
 		let options: readonly SessionConfigOption[] | null | undefined;
 		const known = this.session === "" ? this.#resume : this.session;
 		if (known !== undefined && agentCapabilities?.sessionCapabilities?.resume != null) {
@@ -371,11 +413,6 @@ export class AgentChat {
 	#ask({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
 		if (this.#turn === undefined || this.rejectAll) return Promise.resolve({ outcome: { outcome: "cancelled" } });
 		const step = this.#step(toolCall);
-		if (this.allowAll) {
-			const yes =
-				options.find(({ kind }) => kind === "allow_once") ?? options.find(({ kind }) => kind.startsWith("allow"));
-			if (yes !== undefined) return Promise.resolve({ outcome: { outcome: "selected", optionId: yes.optionId } });
-		}
 		return new Promise((resolve) => {
 			step.asks = {
 				title: step.title,
@@ -398,6 +435,7 @@ export class AgentChat {
 	}
 }
 
+const START_MS = 210_000;
 const STOP_MS = 5_000;
 
 const EFFORT = new Set(["effort", "reasoning_effort", "thought_level"]);

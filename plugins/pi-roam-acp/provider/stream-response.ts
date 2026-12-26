@@ -7,7 +7,7 @@ import {
 	type Model,
 	type Api,
 } from "@earendil-works/pi-roam/v1/worker";
-import { ALLOW_ALL, STEP_TOOL, type StepArgs } from "./contract.ts";
+import { STEP_TOOL, type StepArgs } from "./contract.ts";
 import { endOf } from "../acp/long-text.ts";
 import type { AgentChat, Choice, Step, TurnEvent } from "../acp/chat-client.ts";
 
@@ -148,7 +148,6 @@ const idOf = ({ name, chat }: Turn) => `${name}/${chat.session}`;
 async function hand(turn: Turn): Promise<void> {
 	const { chat, choice, messages, plain, signal } = turn;
 	chat.rejectAll = plain === true;
-	chat.allowAll = choice.mode === ALLOW_ALL && plain !== true;
 	const goesOn = chat.working && plain !== true && isAnswered(messages);
 	if (chat.working && !goesOn) await chat.stop();
 	signal?.throwIfAborted();
