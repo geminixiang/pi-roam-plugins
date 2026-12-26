@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import {
 	contribute,
+	type Context,
 	uuidv7,
 	type FacetHost,
 	type FacetSelf,
@@ -21,6 +23,8 @@ import {
 	raiseAsAgents,
 	RequestSettled,
 	WorkerBusy,
+	WorkerRuntime,
+	withChordHost,
 } from "@earendil-works/pi-roam/v1/worker";
 import { MachineProcesses, type MachineProcessStarter } from "@earendil-works/pi-roam/v1/worker/environments";
 import {
@@ -32,10 +36,11 @@ import {
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { CodingAgentKind, LAUNCH, Launch, PermissionRequest, STEP_TOOL, StepArgs } from "./contract.ts";
+import { remoteMode, CodingAgentKind, LAUNCH, Launch, PermissionRequest, STEP_TOOL, StepArgs } from "./contract.ts";
 import { startOf } from "../acp/long-text.ts";
 import { AGENT_TITLES } from "../acp/agents.ts";
-import { AgentChat, type Pipe, type Step } from "../acp/chat-client.ts";
+import { machinePipe } from "../acp/machine.ts";
+import { AgentChat, type Step } from "../acp/chat-client.ts";
 import type { AgentName } from "../acp/types.ts";
 import { respond } from "./stream-response.ts";
 
@@ -46,6 +51,8 @@ const IDLE_MS = 10 * 60_000;
 const OUTPUT_MAX = 50_000;
 
 type Desk = {
+	activity?: () => void;
+	context: Context;
 	requests: Map<string, { conversation: ConversationKey; receipt: Receipt | undefined }>;
 	harness: () => OpenHarness | undefined;
 	starter: () => MachineProcessStarter | undefined;
@@ -54,7 +61,12 @@ type Desk = {
 type Kept = { readonly scope: string; readonly chat: AgentChat; idle: NodeJS.Timeout | undefined };
 
 export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): void {
-	const desk: Desk = { requests: new Map(), harness: () => undefined, starter: () => undefined };
+	const desk: Desk = {
+		context: BACKGROUND_CONTEXT,
+		requests: new Map(),
+		harness: () => undefined,
+		starter: () => undefined,
+	};
 	const chats = new Map<string, Kept>();
 	const steps = new Map<string, Step>();
 	const learn = new Map<string, (model: string, size: number) => void>();
@@ -63,22 +75,24 @@ export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSel
 
 	contribute(host, "geminixiang.acp.desk", (part) => {
 		const harness = part.registry(SessionHarness);
+		const runtime = part.registry(WorkerRuntime);
 		const starter = part.registry(MachineProcesses);
 		const settings = part.registry(SessionSettings);
 		const busy = part.writable(0);
 
 		part.contribute(WorkerBusy, busy);
 		part.onLive(async (ctx) => {
+			desk.context = withChordHost(runtime.value.host, ctx);
 			desk.harness = () => harness.value;
 			desk.starter = () => starter.value;
-			const look = setInterval(() => {
+			desk.activity = () => {
 				const now = [...chats.values()].some(({ chat }) => chat.working) ? 1 : 0;
 				if (busy.value !== now) busy.set(now);
-			}, 1_000);
+			};
 			try {
 				await untilAborted(ctx);
 			} finally {
-				clearInterval(look);
+				delete desk.activity;
 				for (const { chat, idle } of chats.values()) {
 					clearTimeout(idle);
 					chat.close();
@@ -162,15 +176,25 @@ function provider(
 			const messages = request ? context.messages.slice(0, -1) : context.messages;
 			const harness = desk.harness();
 			if (harness === undefined) throw new Error("The session is still starting. Try again.");
-			const place =
-				conversation === undefined ? undefined : await harness.location(conversation, BACKGROUND_CONTEXT);
+			const place = conversation === undefined ? undefined : await harness.location(conversation, desk.context);
 			if (place === undefined && conversation !== undefined)
 				throw new Error("A coding agent needs a folder to work in. Choose one below the message field.");
-			const at = place ?? Object.values(harness.locations.value)[0];
-			if (at === undefined || at.machine !== launch.device) throw new Error("ACP requires a folder on This device.");
+			const places = Object.values(harness.locations.value);
+			const at = place ?? (places.length === 1 ? places[0] : undefined);
+			if (at === undefined) throw new Error("Choose a single machine and folder for this agent.");
+			const remote = at.machine !== launch.device;
 			const key = `${conversation ?? "aside"}/${launch.thing}`;
-			const scope = scopeOf(launch.thing, conversation ?? "aside", options?.sessionId, at.folder);
+			const scope = scopeOf(
+				launch.thing,
+				conversation ?? "aside",
+				options?.sessionId,
+				remote ? sessionScope(launch.thing, at) : at.folder,
+			);
 			const saved = restore(request?.receipt, scope, launch.thing);
+			if (request?.receipt && (!saved || (remote && !request.receipt.id.startsWith(`${scope}/`))))
+				throw new Error(
+					"This agent belongs to another machine or folder, or its location is unknown. Start a new chat.",
+				);
 			let kept = conversation === undefined ? undefined : chats.get(key);
 
 			if (
@@ -185,13 +209,15 @@ function provider(
 			}
 			if (kept === undefined) {
 				const open = async () => {
-					const env = await harness.env(at, BACKGROUND_CONTEXT);
+					const env = await harness.env(at, desk.context);
 					const starter = desk.starter();
 					if (env === undefined || starter === undefined) throw new Error("This session's machine isn't there.");
-					return pipeOf(starter, env, launch);
+					return machinePipe(launch.agent, (opts) => starter.start(env, opts, desk.context));
 				};
 
 				const chat = new AgentChat({
+					agent: remote ? launch.agent : undefined,
+					activity: () => desk.activity?.(),
 					open,
 					folder: at.folder,
 					resume: saved?.session,
@@ -225,7 +251,7 @@ function provider(
 				choice: {
 					model: model.id,
 					effort: model.thinkingLevelMap?.[options?.reasoning ?? "off"] ?? undefined,
-					mode: conversation === undefined ? "" : launch.mode,
+					mode: remote ? remoteMode(launch.agent, launch.mode) : conversation === undefined ? "" : launch.mode,
 				},
 				messages,
 				signal: options?.signal,
@@ -249,42 +275,10 @@ function provider(
 	};
 }
 
-async function pipeOf(
-	starter: MachineProcessStarter,
-	env: Parameters<MachineProcessStarter["start"]>[0],
-	launch: { readonly argv: readonly string[]; readonly env: string },
-): Promise<Pipe> {
-	let stderr = "";
-	let out: ReadableStreamDefaultController<Uint8Array> | undefined;
-	const output = new ReadableStream<Uint8Array>({
-		start: (controller) => {
-			out = controller;
-		},
-	});
-	const process = await starter.start(
-		env,
-		{
-			argv: launch.argv,
-
-			env: JSON.parse(launch.env) as Record<string, string>,
-			onStdout: (bytes) => {
-				try {
-					out?.enqueue(new Uint8Array(bytes));
-				} catch {}
-			},
-			onStderr: (bytes) => {
-				stderr = (stderr + Buffer.from(bytes).toString()).slice(-2_000);
-			},
-		},
-		BACKGROUND_CONTEXT,
-	);
-	return {
-		input: new WritableStream({ write: (bytes) => process.write(bytes) }),
-		output,
-		stderr: () => stderr,
-		ended: process.exited.catch(() => undefined),
-		close: () => process.close(),
-	};
+export function sessionScope(thing: string, at: { machine: string; folder: string }): string {
+	return `${thing}/${createHash("sha256")
+		.update(JSON.stringify([at.machine, at.folder]))
+		.digest("hex")}`;
 }
 
 type Asked = { readonly request: RequestId };

@@ -10,7 +10,7 @@ import {
 	type SessionUpdate,
 } from "@agentclientprotocol/sdk/unstable";
 import { optionsOf, wordsOf } from "./protocol-parse.ts";
-import type { Option } from "./types.ts";
+import type { AgentName, Option } from "./types.ts";
 
 export type Pipe = {
 	readonly input: WritableStream<Uint8Array>;
@@ -23,6 +23,7 @@ export type Pipe = {
 type Host = {
 	open(): Promise<Pipe>;
 	folder: string;
+	agent?: AgentName | undefined;
 	resume?: string | undefined;
 	onRestoreFailure: "fail" | "new";
 	update(update: SessionUpdate): void;
@@ -54,13 +55,25 @@ export class AcpSession {
 	connect(): Promise<ClientConnection> {
 		if (this.#connection?.signal.aborted) this.close();
 		const generation = this.#generation;
-		this.#starting ??= this.#begin(generation).catch((error: unknown) => {
+		this.#starting ??= this.#start(generation);
+		return this.#starting;
+	}
+
+	async #start(generation: number): Promise<ClientConnection> {
+		let timer: NodeJS.Timeout | undefined;
+		try {
+			const timeout = new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error("The coding agent did not start in time.")), 210_000);
+			});
+			return await Promise.race([this.#begin(generation), timeout]);
+		} catch (error) {
 			if (generation !== this.#generation) throw error;
 			const message = wordsOf(error, this.stderr);
 			this.close();
 			throw new Error(message, { cause: error });
-		});
-		return this.#starting;
+		} finally {
+			clearTimeout(timer);
+		}
 	}
 
 	close(): void {
@@ -113,6 +126,16 @@ export class AcpSession {
 	}
 }
 
+export function sessionRequest(cwd: string, agent?: AgentName): NewSessionRequest {
+	const request: NewSessionRequest = { cwd, mcpServers: [] };
+	if (agent !== "claude") return request;
+	return {
+		...request,
+		_meta: { claudeCode: { options: { allowDangerouslySkipPermissions: false } } },
+		configOptions: [{ configId: "mode", value: "default" }],
+	};
+}
+
 async function establish(
 	connection: ClientConnection,
 	host: Host,
@@ -120,7 +143,7 @@ async function establish(
 	capabilities: AgentCapabilities | null | undefined,
 ) {
 	const { agent } = connection;
-	const at: NewSessionRequest = { cwd: host.folder, mcpServers: [] };
+	const at = sessionRequest(host.folder, host.agent);
 	if (known !== undefined) {
 		let reason = "The agent supports neither resume nor load.";
 		for (const method of [

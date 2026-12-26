@@ -4,7 +4,7 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import type { Api, AssistantMessage, Message, Model } from "@earendil-works/pi-roam/v1/worker";
 import { ACP_API, ALLOW_ALL, STEP_TOOL } from "../../provider/contract.ts";
-import { AgentChat, type Step } from "../../acp/chat-client.ts";
+import { AgentChat, type Pipe, type Step } from "../../acp/chat-client.ts";
 import { pipeTo } from "../../acp/process-pipe.ts";
 import { respond } from "../../provider/stream-response.ts";
 
@@ -27,11 +27,23 @@ let steps: Map<string, Step>;
 let messages: Message[];
 let now = 1;
 let mode = "";
-const newChat = (resume?: string) =>
+const newChat = ({
+	resume,
+	activity = () => {},
+	agent,
+	initialMode = "",
+}: {
+	resume?: string | undefined;
+	activity?: () => void;
+	agent?: "codex";
+	initialMode?: string;
+} = {}) =>
 	new AgentChat({
 		folder: tmpdir(),
+		activity,
+		agent,
 		resume,
-		open: async () => pipeTo(process.execPath, [FAKE], { cwd: tmpdir(), env: {} }),
+		open: async () => pipeTo(process.execPath, [FAKE, initialMode], { cwd: tmpdir(), env: {} }),
 	});
 beforeEach(() => {
 	chat = newChat();
@@ -120,6 +132,49 @@ it("answers yes by itself in the mode that allows everything, also for an agent 
 	assert.equal((await ask()).stopReason, "stop");
 });
 
+it("never grants a request from a stored blanket permission", async () => {
+	chat = newChat({ agent: "codex" });
+	mode = ALLOW_ALL;
+	user("edit");
+	assert.equal((await ask()).stopReason, "error");
+	assert.equal(steps.size, 0);
+});
+
+it("consumes the final response after a refusal without prompting the agent again", async () => {
+	const ended = Promise.withResolvers<void>();
+	chat = newChat({
+		activity: () => {
+			if (!chat.working) ended.resolve();
+		},
+	});
+	user("edit");
+	const first = await ask();
+	const step = steps.get("t1");
+	assert.ok(step?.asks);
+	step.asks.answer("no");
+	await run(first);
+	assert.equal(step.status, "failed");
+	await ended.promise;
+	const reply = await ask();
+	assert.equal(reply.stopReason, "stop");
+	assert.equal(chat.working, false);
+	assert.match(textOf(reply).join(""), /permission request was denied/i);
+	user("echo");
+	assert.deepEqual(textOf(await ask()), ["echo"]);
+});
+
+it("explains a cancellation after a refusal without treating it as success", async () => {
+	user("edit then cancel");
+	const first = await ask();
+	steps.get("t1")?.asks?.answer("no");
+	await run(first);
+	const reply = await ask();
+	assert.equal(reply.stopReason, "aborted");
+	assert.match(reply.errorMessage ?? "", /permission request was denied/i);
+	user("late");
+	assert.deepEqual(textOf(await ask()), ["Ready."]);
+});
+
 it("gives the agent what was said while it worked once its turn is over", async () => {
 	user("work");
 	await run(await ask());
@@ -176,7 +231,7 @@ it("goes on with its session after a restart, saying nothing twice", async () =>
 	user("spend 1");
 	const { responseId, timestamp } = await ask();
 	chat.close();
-	chat = newChat(responseId?.replace("codex/", ""));
+	chat = newChat({ resume: responseId?.replace("codex/", "") });
 	chat.heard = timestamp;
 	user("echo");
 	assert.deepEqual(textOf(await ask()), ["echo"]);
@@ -306,6 +361,48 @@ it("does not double-count cumulative cost after reconnect", async () => {
 	assert.equal(second.usage.cost.total, 0.5);
 });
 
+it("refuses a missing permission mode before sending the prompt", async () => {
+	chat = newChat({ agent: "codex" });
+	mode = "default";
+	user("echo");
+	assert.equal((await ask()).stopReason, "error");
+});
+
+it("does not substitute another model when the target lacks the requested one", async () => {
+	chat = newChat({ agent: "codex" });
+	await chat.start();
+	await assert.rejects(chat.choose({ model: "absent", effort: undefined, mode: "" }), /model/);
+});
+
+it("keeps a worker busy throughout a permission decision", async () => {
+	const changes: boolean[] = [];
+	chat = newChat({
+		activity: () => {
+			changes.push(chat.working);
+		},
+	});
+	user("edit");
+	const first = await ask();
+	assert.deepEqual(changes, [true]);
+	const step = steps.get("t1");
+	assert.ok(step?.asks);
+	step.asks.answer("no");
+	await run(first);
+	await ask();
+	assert.deepEqual(changes, [true, false]);
+});
+
+it("closes a late machine process when startup was cancelled", async () => {
+	const opening = Promise.withResolvers<Pipe>();
+	chat = new AgentChat({ folder: tmpdir(), open: () => opening.promise });
+	const started = chat.start();
+	chat.close();
+	const pipe = pipeTo(process.execPath, [FAKE], { cwd: tmpdir(), env: {} });
+	opening.resolve(pipe);
+	await assert.rejects(started, /closed/);
+	await pipe.ended;
+});
+
 it("drains a finished ACP turn even when Pi returns the step late", async () => {
 	user("work");
 	await run(await ask());
@@ -390,4 +487,31 @@ it("refuses an unsupported image instead of sending only the caption", async () 
 	assert.equal(answer.stopReason, "error");
 	assert.match(answer.errorMessage ?? "", /cannot receive images/);
 	assert.equal(chat.heard, 0);
+});
+
+it("requires a supported, confirmed remote mode before prompting", async () => {
+	chat = newChat({ agent: "codex", initialMode: "locked" });
+	await chat.start();
+	for (const value of ["", "yolo", "absent", "default"]) {
+		await assert.rejects(chat.choose({ model: "b", effort: undefined, mode: value }), /mode/);
+		assert.throws(() => chat.prompt([{ type: "text", text: "echo" }]), /permission mode/);
+	}
+});
+
+it("applies a new remote mode to a queued follow-up after the current prompt ends", async () => {
+	chat = newChat({ agent: "codex", initialMode: "yolo" });
+	mode = "default";
+	user("work");
+	await run(await ask());
+	assert.equal(chat.options[1]?.value, "default");
+	mode = "plan";
+	user("mode");
+	assert.deepEqual(textOf(await ask()), ["Done.\n\nplan"]);
+});
+
+it("keeps explicit native bypass modes available locally", async () => {
+	chat = newChat({ initialMode: "default" });
+	mode = "yolo";
+	user("mode");
+	assert.deepEqual(textOf(await ask()), ["yolo"]);
 });

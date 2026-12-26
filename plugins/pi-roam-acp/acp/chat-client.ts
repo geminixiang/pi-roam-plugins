@@ -13,10 +13,10 @@ import {
 } from "@agentclientprotocol/sdk/unstable";
 import { ALLOW_ALL, NEVER_ASK } from "../provider/contract.ts";
 import { changesOf, detailOf, optionsOf, textOf, toolOf } from "./protocol-parse.ts";
-import type { FileChange, Option, ToolKind } from "./types.ts";
+import type { AgentName, FileChange, Option, ToolKind } from "./types.ts";
 
 import { AcpSession, type Pipe } from "./session.ts";
-export type { Pipe } from "./session.ts";
+export { sessionRequest, type Pipe } from "./session.ts";
 
 export type Permission = {
 	readonly title: string;
@@ -75,7 +75,12 @@ export class Step {
 export type TurnEvent =
 	| { readonly kind: "text" | "thought"; readonly text: string }
 	| { readonly kind: "step"; readonly step: Step }
-	| { readonly kind: "end"; readonly error: string | undefined; readonly reason: StopReason | undefined };
+	| {
+			readonly kind: "end";
+			readonly denied: boolean;
+			readonly error: string | undefined;
+			readonly reason: StopReason | undefined;
+	  };
 
 export type Figures = {
 	used: number;
@@ -86,6 +91,10 @@ export type Figures = {
 
 export class AgentChat {
 	readonly #link: AcpSession;
+	readonly #remote: boolean;
+	readonly #activity: (() => void) | undefined;
+	#selectedMode: string | undefined;
+	#denied = false;
 	#restored = false;
 	#options: readonly Option[] = [];
 	#images = false;
@@ -115,15 +124,19 @@ export class AgentChat {
 	}
 	session = "";
 
-	allowAll = false;
+	#allowAll = false;
 	rejectAll = false;
 
 	constructor(at: {
+		readonly agent?: AgentName | undefined;
+		readonly activity?: () => void;
 		readonly open: () => Promise<Pipe>;
 		readonly folder: string;
 		readonly resume?: string | undefined;
 		readonly interruptedThrough?: number | undefined;
 	}) {
+		this.#remote = at.agent !== undefined;
+		this.#activity = at.activity;
 		this.#interruptedThrough = at.interruptedThrough;
 		this.#link = new AcpSession({
 			...at,
@@ -131,6 +144,7 @@ export class AgentChat {
 			update: (update) => this.#update(update),
 			ask: (request) => this.#ask(request),
 			ready: ({ id, restored, images, options }) => {
+				this.#selectedMode = undefined;
 				this.session = id;
 				this.#restored = restored;
 				this.#images = images;
@@ -161,9 +175,17 @@ export class AgentChat {
 	}
 
 	async choose({ model, effort, mode }: Choice): Promise<void> {
+		this.#selectedMode = undefined;
+		this.#allowAll = false;
 		await this.#set("model", model);
 		if (effort !== undefined) await this.#set("effort", effort);
-		if (mode === ALLOW_ALL) {
+		if (this.#remote) {
+			if (!mode || mode === ALLOW_ALL || NEVER_ASK.includes(mode))
+				throw new Error("Choose a permission mode that can ask for approval.");
+			await this.#set("mode", mode);
+			this.#selectedMode = mode;
+		} else if (mode === ALLOW_ALL) {
+			this.#allowAll = true;
 			const own = optionOf(this.#options, "mode")?.choices.find(({ value }) => NEVER_ASK.includes(value));
 			if (own !== undefined) await this.#set("mode", own.value);
 		} else if (mode !== "") await this.#set("mode", mode);
@@ -172,9 +194,12 @@ export class AgentChat {
 	prompt(content: readonly ContentBlock[], through = this.heard): void {
 		const connection = this.#link.connection;
 		if (connection === undefined || this.#turn !== undefined) throw new Error("The agent is not ready.");
+		if (this.#remote && (!this.#selectedMode || optionOf(this.#options, "mode")?.value !== this.#selectedMode))
+			throw new Error("The agent has not confirmed the requested permission mode.");
 		if (!this.#images && content.some(({ type }) => type === "image"))
 			throw new Error("This agent cannot receive images. Choose an image-capable agent or send text instead.");
 		const prompt = [...content];
+		this.#denied = false;
 		this.#inFlight = through;
 		this.last = undefined;
 		this.#turn = (async () => {
@@ -206,8 +231,10 @@ export class AgentChat {
 			}
 			this.#inFlight = 0;
 			this.#turn = undefined;
-			this.#tell({ kind: "end", error, reason });
+			this.#tell({ kind: "end", error, reason, denied: this.#denied });
+			this.#activity?.();
 		})();
+		this.#activity?.();
 	}
 
 	async next(ms?: number): Promise<TurnEvent | undefined> {
@@ -233,6 +260,7 @@ export class AgentChat {
 
 	async stop(): Promise<void> {
 		const turn = this.#turn;
+		if (!this.#link.connection && !turn) this.close();
 		this.waiting = undefined;
 		this.#cancelled = Math.max(this.#cancelled, this.#inFlight);
 		if (turn !== undefined) {
@@ -260,16 +288,21 @@ export class AgentChat {
 
 	async #set(wanted: "model" | "effort" | "mode", value: string): Promise<void> {
 		const option = optionOf(this.#options, wanted);
-		if (option === undefined || option.value === value || !option.choices.some((choice) => choice.value === value))
-			return;
-		const { configOptions } = await (
-			await this.#link.connect()
-		).agent.request(methods.agent.session.setConfigOption, {
+		if (!option?.choices.some((choice) => choice.value === value)) {
+			if (!this.#remote || wanted === "effort" || (wanted === "model" && !option && value === "default")) return;
+			throw new Error(`The agent on this machine does not offer ${wanted} '${value}'.`);
+		}
+		if (option.value === value) return;
+		const connection = this.#link.connection;
+		if (!connection) throw new Error("The agent is not ready.");
+		const { configOptions } = await connection.agent.request(methods.agent.session.setConfigOption, {
 			sessionId: this.session,
 			configId: option.id,
 			value,
 		});
 		this.#options = optionsOf(configOptions);
+		if (this.#remote && wanted !== "effort" && optionOf(this.#options, wanted)?.value !== value)
+			throw new Error(`The agent did not confirm ${wanted} '${value}'.`);
 	}
 
 	#tell(event: TurnEvent): void {
@@ -289,7 +322,8 @@ export class AgentChat {
 				return;
 			case "tool_call":
 			case "tool_call_update":
-				this.#step(update);
+				if (this.#turn && (update.sessionUpdate === "tool_call" || this.#steps.has(update.toolCallId)))
+					this.#step(update);
 				return;
 			case "config_option_update":
 				this.#options = optionsOf(update.configOptions);
@@ -332,7 +366,7 @@ export class AgentChat {
 	#ask({ toolCall, options }: RequestPermissionRequest): Promise<RequestPermissionResponse> {
 		if (this.#turn === undefined || this.rejectAll) return Promise.resolve({ outcome: { outcome: "cancelled" } });
 		const step = this.#step(toolCall);
-		if (this.allowAll) {
+		if (this.#allowAll) {
 			const answer = grant(options);
 			if (answer) return Promise.resolve(answer);
 		}
@@ -347,6 +381,7 @@ export class AgentChat {
 					allows: kind.startsWith("allow"),
 				})),
 				answer: (id) => {
+					if (step.asks?.answers.some((option) => option.id === id && !option.allows)) this.#denied = true;
 					step.asks = undefined;
 					resolve({
 						outcome: id === undefined ? { outcome: "cancelled" } : { outcome: "selected", optionId: id },

@@ -14,7 +14,7 @@ import { serveLegacySessions } from "./legacy/server.ts";
 import { serveAgents } from "./provider/server.ts";
 
 export default defineFacet((host, facet) => {
-	serveAgents(host, facet, checkDevice);
+	serveAgents(host, facet);
 	serveLegacySessions(host, async (...args) => {
 		await checkDevice(...args);
 	});

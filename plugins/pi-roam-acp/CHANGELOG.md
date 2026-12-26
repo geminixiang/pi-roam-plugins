@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0]
+
+- Discover ACP agents on the default machine and run them in the selected chat folder. Never apply a local blanket grant to a remote session.
+- Preserve session isolation, report refused actions, ignore stale tool updates and keep workers alive during permission requests.
+
 ## [0.6.0]
 
 - Require Pi Roam 1.12 and show the reasoning levels the agent offers instead of every level.

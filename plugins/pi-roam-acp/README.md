@@ -4,19 +4,19 @@ Claude Code, Codex and Antigravity in the model picker of [Pi Roam](https://pi.d
 
 ## Set up
 
-1. Install the agent you want on the machine your Pi runs on, and sign in there: `claude`, `codex` or `agy`.
+1. Install the agent you want on each machine where you want to run it, and sign in there: `claude`, `codex` or `agy`.
 2. Install [pi-roam-plugins](../../README.md#install). Needs Pi Roam 1.12 or newer.
 3. Start a new chat in Pi Roam. Under the message field, press the agent to add it. Do this once per agent.
 4. Choose a folder, press the agent again, and pick one of its models.
 
-Claude Code and Codex need `npm`: adding them fetches a small adapter for each (18 to 60 MB).
+Claude Code and Codex need `npm`: the first run on each machine fetches a small adapter for each (18 to 60 MB).
 
 ## What it does
 
 - Uses Pi's own chat: the same messages, steps, attachments, context, cache and cost.
 - Uses the programs and logins you already have. It never reads or stores a login.
-- Lets the agent do everything without asking, unless you pick another mode. The mode is a dropdown beside the model, and on the start screen.
-- In a mode that asks, it asks you in the chat and in the Inbox.
+- Runs the agent in the chat folder on its selected machine. Add or refresh the provider in a project to discover models on that project's default machine.
+- Routes the agent's permission requests to your chat and Inbox. Existing rules in the agent still apply.
 - Lets you change agents in the middle of a chat. The new one is told what was said before.
 - Tries to resume the external session after a restart. See the limits below.
 
@@ -29,17 +29,17 @@ After Pi sends a prompt, a broken connection does not tell us whether the agent 
 ## Good to know
 
 - The agent works with its own tools and rules. Pi's tools, skills and instructions don't apply to it.
-- **Allow everything (YOLO)** is the default: the agent edits files and runs commands on this machine without asking. Pick another mode for work you want to check first.
+- On **This device**, new local providers default to **Allow everything (YOLO)**. This lets the agent edit files and run commands without asking. Remote folders never inherit this bypass. They use **Default** for Claude Code and Antigravity, **Read only** for Codex unless you select another supported native mode. A CLI can allow actions without asking in its own mode.
 - A mode belongs to the agent and counts in every chat with it, from your next message on.
-- Agents run with your rights on this machine. Only people who may use **This device** can add one.
+- Agents use the selected machine's programs, files and login. Choose a new chat if you switch machines or folders. The native launcher uses a POSIX shell and, for Claude Code and Codex, `npx` with pinned adapters and installation scripts disabled. Windows hosts are not supported by this launcher.
 - Codex and Antigravity report no cost, so Pi shows $0.00 for them.
 - What you send while an agent works reaches it when its turn is over.
-- When Pi delegates through the ACP tools, each message uses the matching agent in the calling session. **Allow everything** also answers ACP permission requests for these turns, preferring a one-time grant. If no single visible provider matches, the plugin does not auto-approve. A change takes effect on the next message, not a pending question. Direct messages in the old session view do not inherit automatic approval.
+- The standalone ACP tools remain local. When Pi delegates through those tools, each message uses the matching agent in the calling session. **Allow everything** also answers ACP permission requests for these turns, preferring a one-time grant. If no single visible provider matches, the plugin does not auto-approve. A change takes effect on the next message, not a pending question. Direct messages in the old session view do not inherit automatic approval.
 - Chats made with version 0.1 stay under **ACP Agent (old chats)** and still work.
 
 ## What survives a switch
 
-Pi owns the transcript. Each agent has its own external session. In native chat, the plugin scopes new response IDs to the provider, Pi provider session, conversation and working folder. A fork gets its own external session. When compaction hides the ID, the plugin reads Pi’s recorded entries back to the most recent matching response, stopping at a reset or an inherited entry. Older IDs can be migrated only from a local entry; those IDs did not record the folder.
+Pi owns the transcript. Each agent has its own external session. In native chat, the plugin scopes new response IDs to the provider, Pi provider session, conversation, machine and working folder. A fork gets its own external session. When compaction hides the ID, the plugin reads Pi’s recorded entries back to the most recent matching response, stopping at a reset or an inherited entry. Older IDs can be migrated only from a local entry; those IDs did not record the folder.
 
 The shared client tries `session/resume`, then `session/load` when supported. It ignores replayed events. If neither restores the session, native chat starts fresh with the available Pi context. A standalone or delegated session reports the failure instead of silently starting over without its history.
 

@@ -7,7 +7,7 @@ import {
 	type Model,
 	type Api,
 } from "@earendil-works/pi-roam/v1/worker";
-import { ALLOW_ALL, STEP_TOOL, type StepArgs } from "./contract.ts";
+import { STEP_TOOL, type StepArgs } from "./contract.ts";
 import { UNKNOWN_OUTCOME, unknownOutcome } from "../acp/prompt-outcome.ts";
 import { endOf } from "../acp/long-text.ts";
 import type { AgentChat, Choice, Step, TurnEvent } from "../acp/chat-client.ts";
@@ -128,14 +128,39 @@ async function answer(turn: Turn, message: AssistantMessage, stream: AssistantMe
 				spend(message, chat, true);
 				if (turn.plain === true) chat.close();
 				message.stopReason = "aborted";
-				stream.push({ type: "error", reason: "aborted", error: { ...message, errorMessage: event.error } });
+				stream.push({
+					type: "error",
+					reason: "aborted",
+					error: {
+						...message,
+						errorMessage: event.denied ? `A permission request was denied. ${event.error}` : event.error,
+					},
+				});
 				stream.end();
 				return;
 			}
+			if (event.denied && wordsIn(message).trim() === "")
+				part.say("text", "A permission request was denied. The agent returned no final message.");
 			if (chat.waiting) {
 				const { blocks, through } = chat.waiting;
 				chat.waiting = undefined;
-				chat.prompt(blocks, through);
+				try {
+					await Promise.race([chat.choose(turn.choice), stopped]);
+					signal?.throwIfAborted();
+					chat.prompt(blocks, through);
+				} catch (error) {
+					signal?.throwIfAborted();
+					part.close();
+					spend(message, chat, true);
+					const errorMessage = error instanceof Error ? error.message : String(error);
+					stream.push({
+						type: "error",
+						reason: "error",
+						error: { ...message, stopReason: "error", errorMessage },
+					});
+					stream.end();
+					return;
+				}
 				part.say("text", "\n\n");
 				continue;
 			}
@@ -158,7 +183,6 @@ const idOf = ({ name, chat }: Turn) => `${name}/${chat.session}`;
 async function hand(turn: Turn): Promise<void> {
 	const { chat, choice, messages, plain, signal } = turn;
 	chat.rejectAll = plain === true;
-	chat.allowAll = choice.mode === ALLOW_ALL && plain !== true;
 	const pending = chat.working || chat.peek() !== undefined;
 	const goesOn = pending && plain !== true && isAnswered(messages);
 	if (pending && !goesOn) await chat.stop();

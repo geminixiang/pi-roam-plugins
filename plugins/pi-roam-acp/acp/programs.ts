@@ -12,7 +12,7 @@ export type Program = { readonly file: string; readonly args: readonly string[];
 
 type Adapter = { readonly name: string; readonly version: string; readonly entry: string; readonly points: string };
 
-const AGENTS: Readonly<Record<AgentName, { readonly adapter?: Adapter }>> = {
+export const AGENTS: Readonly<Record<AgentName, { readonly adapter?: Adapter }>> = {
 	claude: {
 		adapter: {
 			name: "@agentclientprotocol/claude-agent-acp",
@@ -126,6 +126,12 @@ async function adapterDir(adapter: Adapter, dataDir: string, dirs: string): Prom
 	return fetched;
 }
 
+export function localEnvironment(dirs: string): Record<string, string> {
+	const env: Record<string, string> = { PATH: dirs };
+	for (const name of KEPT) if (process.env[name] !== undefined) env[name] = process.env[name];
+	return env;
+}
+
 export async function programOf(agent: AgentName, dataDir: string): Promise<Program> {
 	const { adapter } = AGENTS[agent];
 	const command = COMMANDS[agent];
@@ -135,8 +141,7 @@ export async function programOf(agent: AgentName, dataDir: string): Promise<Prog
 		throw new Error(
 			`${AGENT_TITLES[agent]} was not found on this device. Install \`${command}\` and sign in, then try again.`,
 		);
-	const env: Record<string, string> = { PATH: dirs };
-	for (const name of KEPT) if (process.env[name] !== undefined) env[name] = process.env[name];
+	const env = localEnvironment(dirs);
 	if (adapter === undefined) return { file, args: ["acp"], env };
 	const dir = await adapterDir(adapter, dataDir, dirs);
 	return { file: process.execPath, args: [path.join(dir, adapter.entry)], env: { ...env, [adapter.points]: file } };
