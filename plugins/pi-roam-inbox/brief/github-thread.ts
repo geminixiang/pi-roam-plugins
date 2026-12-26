@@ -1,7 +1,14 @@
 import { isRecord } from "../events/cloud-event.ts";
 
 export type ReadGitHub = (path: string) => Promise<readonly unknown[]>;
-export type Said = { readonly by: string; readonly at: string; readonly said: string; readonly review?: string };
+export type Said = {
+	readonly by: string;
+	readonly at: string;
+	readonly said: string;
+	readonly link?: string;
+	readonly editedAt?: string;
+	readonly review?: string;
+};
 export type Thread = {
 	readonly url: string;
 	readonly title: string;
@@ -19,7 +26,14 @@ export function threadPath(
 	url: string,
 ): { readonly repo: string; readonly number: string; readonly pull: boolean } | undefined {
 	const [, owner, name, kind, number] = ADDRESS.exec(url) ?? [];
-	if (owner === undefined || name === undefined || number === undefined) return undefined;
+	if (
+		owner === undefined ||
+		name === undefined ||
+		number === undefined ||
+		/^\.{1,2}$/.test(owner) ||
+		/^\.{1,2}$/.test(name)
+	)
+		return undefined;
 	return { repo: `repos/${owner}/${name}`, number, pull: kind === "pull" };
 }
 
@@ -64,6 +78,10 @@ function saidIn(entry: unknown): Said[] {
 	return [
 		{
 			by: login(entry.user),
+			...(text(entry.html_url) ? { link: text(entry.html_url) } : {}),
+			...(text(entry.updated_at) && entry.updated_at !== entry.created_at
+				? { editedAt: text(entry.updated_at) }
+				: {}),
 			at: text(entry.submitted_at) || text(entry.created_at),
 			said,
 			...(review === "" ? {} : { review }),

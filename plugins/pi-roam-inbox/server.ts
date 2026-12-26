@@ -32,6 +32,7 @@ export default defineFacet((host) => {
 						}),
 					),
 				link: () => self.derive([collector.link], ([link]) => link),
+				digest: () => self.derive([briefs.digest], ([items]) => items),
 				briefs: () =>
 					self.derive([self.liveQuery(briefs.briefs.newest, {}, { first: BRIEFS_SHOWN })], ([{ rows }]) =>
 						rows.map(({ brief }) => brief),

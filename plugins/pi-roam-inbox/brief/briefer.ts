@@ -15,9 +15,11 @@ import type { Brief, ReaderChoice } from "../contract.ts";
 import { type CloudEvent, isCloudEvent, isRecord } from "../events/cloud-event.ts";
 import { EventStore } from "../events/store.ts";
 import { inboxPlugin } from "../plugin.ts";
-import { briefFrom, instructionsFor } from "./brief.ts";
+import { continueThread } from "./continuity.ts";
 import { loginOnGitHub, readGitHub } from "./github.ts";
-import { readThread, threadPath } from "./github-thread.ts";
+
+import { verifiedThread } from "./context.ts";
+import { threadPath } from "./github-thread.ts";
 import { Reader } from "./reader-contract.ts";
 import { BriefStore } from "./store.ts";
 
@@ -37,7 +39,9 @@ export function newestThreads(rows: readonly { readonly seq: number; readonly ev
 		if (!isCloudEvent(kept) || kept.source !== "github" || !isRecord(kept.data)) continue;
 		const { url } = kept.data;
 		if (typeof url !== "string" || threadPath(url) === undefined) continue;
-		if ((threads.get(url)?.seq ?? -1) < seq) threads.set(url, { url, seq, event: kept });
+		const canonical = url.split(/[?#]/)[0]?.replace(/\/+$/, "");
+		if (!canonical) continue;
+		if ((threads.get(canonical)?.seq ?? -1) < seq) threads.set(canonical, { url: canonical, seq, event: kept });
 	}
 	return [...threads.values()];
 }
@@ -51,8 +55,11 @@ export function serveBriefer(host: FacetHost<PiRoamPrincipal>): void {
 		const newest = self.liveQuery(events.events.newest, {}, { first: LOOKED_AT });
 		const settings = self.liveQuery(store.settings.all, {}, { first: 1 });
 		const waiting = self.writable(0);
+		const enabled = (reader: ReaderChoice) => {
+			const selected = settings.value.rows[0]?.reader;
+			return selected?.provider === reader.provider && selected.model === reader.model;
+		};
 		const failures = new Map<string, { readonly count: number; readonly at: number }>();
-		let login: string | undefined;
 
 		const sessionFor = async ({ provider, model }: ReaderChoice, ctx: Ctx<PiRoamPrincipal>): Promise<SessionId> => {
 			const known = settings.value.rows[0]?.session;
@@ -77,26 +84,30 @@ export function serveBriefer(host: FacetHost<PiRoamPrincipal>): void {
 			{ url, event }: Waiting,
 			reader: ReaderChoice,
 			ctx: Ctx<PiRoamPrincipal>,
-		): Promise<Brief> => {
+			recovery: "normal" | "rebuild",
+		) => {
 			const signal = ctx.abortSignal;
-			login ??= await loginOnGitHub(signal);
-			const thread = await readThread(url, readGitHub(signal));
-			if (thread === undefined) throw new Error(`no thread at ${url}`);
-			const session = await sessionFor(reader, ctx);
-			const { answer } = await (
-				await ctx.get(Reader, { session })
-			).ask(
-				{
-					...reader,
-					instructions: instructionsFor(login, new Date().toISOString().slice(0, 10)),
-					input: JSON.stringify(thread),
-					requestId: uuidv7(),
+			const login = await loginOnGitHub(signal);
+			const thread = await verifiedThread(url, readGitHub(signal));
+			const { prior } = await store.recall({ url }, ctx);
+			const result = await continueThread(
+				thread,
+				reader,
+				login,
+				prior,
+				async (question) => {
+					const session = await sessionFor(reader, ctx);
+					const agent = await ctx.get(Reader, { session });
+					if (!enabled(reader)) throw new Error("Reader selection changed");
+					return agent.turn({ ...reader, ...question, requestId: uuidv7() }, ctx);
 				},
-				ctx,
+				recovery,
 			);
-			const brief = briefFrom(answer, login);
-			if (brief === undefined) throw new Error("the model's answer is no brief");
-			return { url, title: thread.title, repo: event.subject ?? "", at: event.time ?? "", ...brief };
+			return {
+				memory: result.memory,
+				...("attention" in result ? { attention: result.attention } : {}),
+				brief: { ...result.brief, url, title: thread.title, repo: event.subject ?? "", at: event.time ?? "" },
+			};
 		};
 
 		const lookOnce = async (ctx: Ctx<PiRoamPrincipal>) => {
@@ -109,19 +120,26 @@ export function serveBriefer(host: FacetHost<PiRoamPrincipal>): void {
 			waiting.set(left.length);
 			if (reader === null) return;
 			for (const thread of left) {
+				if (!enabled(reader)) return;
 				const key = `${thread.url}:${thread.seq}`;
 				const failed = failures.get(key);
 				if (failed !== undefined && Date.now() - failed.at < RETRY_MS) continue;
 				try {
-					await store.keep({ seq: thread.seq, brief: await briefOn(thread, reader, ctx) }, ctx);
+					const update = await briefOn(thread, reader, ctx, failed ? "rebuild" : "normal");
+					if (!enabled(reader)) return;
+					await store.record({ seq: thread.seq, ...update }, ctx);
 					failures.delete(key);
 					waiting.set(Math.max(0, waiting.value - 1));
 				} catch (error) {
 					ctx.abortSignal?.throwIfAborted();
+					if (!enabled(reader)) return;
 					const count = (failed?.count ?? 0) + 1;
 					failures.set(key, { count, at: Date.now() });
 					console.error(`[${inboxPlugin.name}] could not read ${thread.url}:`, error);
-					if (count >= TRIES) await store.keep({ seq: thread.seq, brief: unread(thread) }, ctx);
+					if (count >= TRIES) {
+						await store.keep({ seq: thread.seq, brief: unread(thread) }, ctx);
+						failures.delete(key);
+					}
 				}
 			}
 		};

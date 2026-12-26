@@ -1,7 +1,8 @@
-import { method, obj, Session, SessionId, str } from "@earendil-works/pi-roam/v1";
+import { ConversationKey } from "@earendil-works/pi-roam/v1/harness";
+import { evolve, int, opt, method, obj, Session, SessionId, str } from "@earendil-works/pi-roam/v1";
 import { inboxPlugin } from "../plugin.ts";
 
-export const Reader = inboxPlugin.remote("reader", {
+export const ReaderV1 = inboxPlugin.remote("reader", {
 	version: 1,
 	params: { session: SessionId },
 	hostAddress: ({ session }) => Session({ session }),
@@ -13,3 +14,18 @@ export const Reader = inboxPlugin.remote("reader", {
 		),
 	},
 });
+
+export const Reader = evolve(ReaderV1, (edit) =>
+	edit.addMethod(
+		"turn",
+		obj({
+			provider: str(),
+			model: str(),
+			instructions: str(),
+			input: str(),
+			requestId: str(),
+			conversation: opt(ConversationKey),
+		}),
+		obj({ answer: str(), conversation: ConversationKey, tokens: int() }),
+	),
+);

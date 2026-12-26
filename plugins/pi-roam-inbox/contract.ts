@@ -1,4 +1,5 @@
 import { admin, arr, int, method, nul, obj, oneOf, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import { Attention } from "./brief/attention.ts";
 import { Turn } from "./brief/brief.ts";
 import { messages } from "./i18n/messages.ts";
 import { inboxPlugin } from "./plugin.ts";
@@ -43,7 +44,7 @@ export type Brief = Static<typeof Brief>;
 export const ReaderChoice = obj({ provider: str({ min: 1, max: 200 }), model: str({ min: 1, max: 200 }) });
 export type ReaderChoice = Static<typeof ReaderChoice>;
 
-export const InboxKind = InboxKindV1.evolve((edit) =>
+export const InboxKindV2 = InboxKindV1.evolve((edit) =>
 	edit
 		.addState("briefs", arr(Brief))
 		.addState("waiting", int())
@@ -51,4 +52,12 @@ export const InboxKind = InboxKindV1.evolve((edit) =>
 		.addMethod("setReader", obj({ reader: union([nul(), ReaderChoice]) }), nul())
 		.changeTick("read", { gives: ["items", "link", "briefs", "waiting", "reader"] })
 		.changeTick("add", { gives: ["read", "addNote", "setReader"] }),
+);
+
+export const Digest = obj({ brief: Brief, attention: Attention });
+export type Digest = Static<typeof Digest>;
+export const InboxKind = InboxKindV2.evolve((edit) =>
+	edit
+		.addState("digest", arr(Digest))
+		.changeTick("read", { gives: ["items", "link", "briefs", "waiting", "reader", "digest"] }),
 );
