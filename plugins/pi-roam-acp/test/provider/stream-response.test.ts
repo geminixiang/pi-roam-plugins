@@ -148,6 +148,8 @@ it("explains a cancellation after a refusal without treating it as success", asy
 	const reply = await ask();
 	assert.equal(reply.stopReason, "aborted");
 	assert.match(reply.errorMessage ?? "", /permission request was denied/i);
+	user("late");
+	assert.deepEqual(textOf(await ask()), ["Ready."]);
 });
 
 it("gives the agent what was said while it worked once its turn is over", async () => {

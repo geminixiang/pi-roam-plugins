@@ -43,6 +43,11 @@ const answers = {
 			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } });
 			return { stopReason: "end_turn" };
 		}
+		if (text === "late") {
+			update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "failed" });
+			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Ready." } });
+			return { stopReason: "end_turn" };
+		}
 		if (text === "echo" || prompt.length > 1) {
 			const heard = prompt.map((part) => part.text).join("|");
 			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: heard } });

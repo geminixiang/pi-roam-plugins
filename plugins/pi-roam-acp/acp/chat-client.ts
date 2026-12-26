@@ -372,7 +372,7 @@ export class AgentChat {
 				return;
 			case "tool_call":
 			case "tool_call_update":
-				this.#step(update);
+				if (update.sessionUpdate === "tool_call" || this.#steps.has(update.toolCallId)) this.#step(update);
 				return;
 			case "config_option_update":
 				this.#options = optionsOf(update.configOptions);
