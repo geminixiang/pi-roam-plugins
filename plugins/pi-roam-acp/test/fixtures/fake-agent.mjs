@@ -43,6 +43,11 @@ const answers = {
 			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Done." } });
 			return { stopReason: "end_turn" };
 		}
+		if (text === "late") {
+			update(sessionId, { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "failed" });
+			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Ready." } });
+			return { stopReason: "end_turn" };
+		}
 		if (text === "echo" || prompt.length > 1) {
 			const heard = prompt.map((part) => part.text).join("|");
 			update(sessionId, { sessionUpdate: "agent_message_chunk", content: { type: "text", text: heard } });
@@ -65,7 +70,7 @@ const answers = {
 			};
 			return { stopReason: "end_turn", usage };
 		}
-		if (text === "edit") {
+		if (text === "edit" || text === "edit then cancel") {
 			const toolCall = { toolCallId: "t1", title: "Edit a.txt" };
 			update(sessionId, { sessionUpdate: "tool_call", ...toolCall, status: "pending" });
 			const { outcome } = await new Promise((resolve) => {
@@ -90,7 +95,7 @@ const answers = {
 				status: done ? "completed" : "failed",
 				content: [{ type: "diff", path: "a.txt", oldText: "x", newText: "y" }],
 			});
-			return { stopReason: "end_turn" };
+			return { stopReason: text === "edit then cancel" ? "cancelled" : "end_turn" };
 		}
 		for (const word of ["Hello", " from", " the", " agent"]) {
 			await sleep(text === "slow" ? 150 : 5);
