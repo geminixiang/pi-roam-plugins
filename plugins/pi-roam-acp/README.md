@@ -44,3 +44,7 @@ See [Develop](../../README.md#develop) for setup.
 | `legacy/`                                                       | Pre-0.3 standalone sessions and their UI                                        |
 
 `npm test` runs against a stand-in agent, so it needs no login. `test/legacy/server.test.ts` needs the packages of an installed Pi Roam: with the ones from npm, the test server can't build plugins that use a built-in plugin's contract.
+
+## Delegated activity
+
+ACP sessions started as things in the current chat appear above the composer. Select a name to open its conversation and review any permissions there. Stop cancels an active run; archive hides a resting session from the activity list, not its transcript. Sending a new turn makes it visible again. The chip does not aggregate agents from unrelated workspaces or native provider chats.

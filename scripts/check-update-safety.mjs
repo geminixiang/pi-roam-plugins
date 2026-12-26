@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+execFileSync(process.execPath, ["scripts/sync-activity.mjs", "--check"]);
 const problems = [];
 const read = (file) => JSON.parse(readFileSync(file, "utf8"));
 

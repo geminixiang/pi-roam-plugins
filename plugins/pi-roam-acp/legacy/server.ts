@@ -9,6 +9,7 @@ import {
 	type FacetHost,
 	forbidden,
 	invalid,
+	int,
 	type PiRoamPrincipal,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
@@ -18,6 +19,11 @@ import { AcpSessionKind, RESTING, type Sender } from "./contract.ts";
 import { AcpRuns, serveRuns } from "./runs.ts";
 import { AcpStore, serveStore } from "./store.ts";
 
+const ArchivedThrough = acpPlugin.thingValue(AcpSessionKind, "archived-through", {
+	version: 1,
+	schema: int(),
+	empty: -1,
+});
 type CheckDevice = (workspace: WorkspaceId, caller: Caller, ctx: Ctx<PiRoamPrincipal>) => Promise<void>;
 
 export function serveLegacySessions(host: FacetHost<PiRoamPrincipal>, checkDevice: CheckDevice): void {
@@ -27,15 +33,43 @@ export function serveLegacySessions(host: FacetHost<PiRoamPrincipal>, checkDevic
 		self.get(AcpRuns, {});
 	});
 	thingServer(host, AcpSessionKind, {
+		values: [ArchivedThrough],
 		implement: ({ thing, workspace, caller, self }) => {
+			const archived = ArchivedThrough.at(self, thing);
 			const store = self.get(AcpStore, {});
 			const runs = self.get(AcpRuns, {});
 			const row = self.liveQuery(store.sessions.one, { session: thing }, { first: 1 });
+			const recent = self.liveQuery(store.items.ofSession, { session: thing }, { first: 1 });
 			const list = () => self.list("items", [[store.items.ofSession, { session: thing }]], { first: 60 });
 			let items: ReturnType<typeof list> | undefined;
 			const theItems = () => (items ??= list());
 			const mayRun = (ctx: Ctx<PiRoamPrincipal>) => checkDevice(workspace, caller, ctx);
 			return {
+				activity: () =>
+					self.derive([runs.live, recent, archived.value], ([all, latest, through]) => {
+						const live = all[thing] ?? RESTING;
+						const last = latest.rows[0];
+						const state =
+							live.state === "asking"
+								? "asking"
+								: live.state !== "resting"
+									? "running"
+									: live.error || last?.kind === "error"
+										? "failed"
+										: "succeeded";
+						return {
+							state,
+							at: live.items[0]?.at ?? last?.at ?? 0,
+							archived: live.state === "resting" && through >= (last?.seq ?? 0),
+						};
+					}),
+				archiveActivity: async ({ archived: hide }, ctx) => {
+					if (hide && (runs.live.value[thing] ?? RESTING).state !== "resting")
+						throw invalid("args", "Stop the agent before archiving.");
+					const through = hide ? (recent.value.rows[0]?.seq ?? 0) : -1;
+					await archived.update(() => through, ctx);
+					return null;
+				},
 				agent: () => self.derive([row], ([{ rows }]) => rows[0]?.agent ?? "claude"),
 				folder: () => self.derive([row], ([{ rows }]) => rows[0]?.folder ?? ""),
 				items: () => theItems().value,

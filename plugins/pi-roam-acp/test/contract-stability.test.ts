@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { AcpSessionKind } from "../legacy/contract.ts";
+import { AcpSessionV2 } from "../legacy/contract.ts";
 import { CodingAgentKind, PermissionRequest } from "../provider/contract.ts";
 
 const RELEASED = {
@@ -13,7 +13,7 @@ const HELP =
 
 it("keeps the released contracts, so an update never cuts off a running Pi", () => {
 	const now = Object.fromEntries(
-		[CodingAgentKind, AcpSessionKind].map(({ contract: { name, version, fingerprint } }) => [
+		[CodingAgentKind, AcpSessionV2].map(({ contract: { name, version, fingerprint } }) => [
 			name,
 			{ version, fingerprint },
 		]),

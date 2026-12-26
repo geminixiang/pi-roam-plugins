@@ -1,3 +1,5 @@
+import { AcpBar } from "./ui/acp-bar.tsx";
+
 import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { requestForm, SmartToyIcon, thingPage, useThing } from "@earendil-works/pi-roam/v1/web";
 import { CodingRailRows, type RailRow } from "@earendil-works/pi-roam/v1/web/coding";
@@ -43,6 +45,8 @@ export default defineFacet((_host, self) => {
 	toolCard(self, STEP_TOOL, stepCard);
 	requestForm(self, PermissionRequest, PermissionForm);
 	self.contribute(CodingRailRows, [{ kind: AcpSessionKind.name, mark: Mark }]);
+	composerPart(self, { slot: "below", part: acpPlugin.id("activity"), component: AcpBar });
+
 	self.contribute(Translations, messages.translations);
 });
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1]
+
+- Show the activity chip only once, even with subagent tabs open.
+
+## [0.5.0]
+
+- Track ACP sessions started in this chat, open them for permission requests, stop work, and archive or restore finished conversations.
+
 ## [0.4.4]
 
 - A permission prompt, a step or a history too long to show whole says so, and how much is missing. It was cut without a word.

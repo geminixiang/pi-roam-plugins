@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { cp, chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, it } from "node:test";
@@ -17,7 +17,7 @@ import { makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import { type PagePerson, person, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
 import { type AcpSessionId, AcpSessionKind } from "../../contract.ts";
 
-const ROOT = fileURLToPath(new URL("../../../../", import.meta.url));
+const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.mjs", import.meta.url));
 
 const PATH = process.env.PATH;
@@ -32,7 +32,13 @@ beforeEach(async () => {
 	await writeFile(command, `#!/bin/sh\nexec "${process.execPath}" "${FAKE}"\n`);
 	await chmod(command, 0o755);
 	process.env.PATH = `${folder}:${PATH}`;
-	t = await testServer({ plugins: [ROOT] }, context);
+	const plugin = path.join(folder, "plugin");
+	await cp(ROOT, plugin, { recursive: true, filter: (source) => path.basename(source) !== "node_modules" });
+	for (const dep of ["@agentclientprotocol/sdk", "zod"])
+		await cp(path.resolve(ROOT, "../../node_modules", dep), path.join(plugin, "node_modules", dep), {
+			recursive: true,
+		});
+	t = await testServer({ plugins: [plugin] }, context);
 	pi = await t.host.root(async (ctx) => {
 		await until(
 			(await ctx.get(OneThing, { kind: ThisDevice.name })).thing,
@@ -103,4 +109,20 @@ it("starts nothing for a person without Use of This device", async () => {
 it("refuses a folder that is not there", async () => {
 	const ann = await person(t, { name: "Ann", in: [pi] }, context);
 	await assert.rejects(make(ann, path.join(folder, "missing")), /no folder/);
+});
+
+it("keeps archive separate from stopping and reveals new work", async () => {
+	const ann = await person(t, { name: "Ann", in: [pi] }, context);
+	const session = await make(ann);
+	await holding(ann, session, async (ref, ctx) => {
+		await ref.send!({ text: "echo" }, ctx);
+		await until(ref.activity!, (a) => a.at > 0 && a.state === "succeeded", within("answer", ctx));
+		await ref.archiveActivity!({ archived: true }, ctx);
+		await until(ref.activity!, (a) => a.archived, within("archive", ctx));
+		await ref.send!({ text: "edit" }, ctx);
+		await until(ref.activity!, (a) => a.state === "asking" && !a.archived, within("approval", ctx));
+		await assert.rejects(ref.archiveActivity!({ archived: true }, ctx));
+		await ref.stop!(ctx);
+		await until(ref.activity!, (a) => a.state === "succeeded" && !a.archived, within("stop", ctx));
+	});
 });

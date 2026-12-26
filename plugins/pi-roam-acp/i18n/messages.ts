@@ -1,3 +1,4 @@
+import { activityWords } from "../ui/activity/words.ts";
 import { formatNumber, formatTime } from "@earendil-works/pi-roam/v1";
 import type { ToolKind } from "../acp/types.ts";
 import { acpPlugin } from "../plugin.ts";
@@ -53,6 +54,7 @@ function didZh(tool: ToolKind, count: number): string {
 
 export const messages = acpPlugin.messages({
 	en: {
+		...activityWords.en,
 		kindTitle: "ACP Agent (old chats)",
 		view: "Chat",
 		tickRead: "Read",
@@ -133,6 +135,7 @@ export const messages = acpPlugin.messages({
 		search: "Search",
 	},
 	"zh-Hant": {
+		...activityWords["zh-Hant"],
 		kindTitle: "ACP Agent（舊版對話）",
 		view: "對話",
 		tickRead: "讀取",

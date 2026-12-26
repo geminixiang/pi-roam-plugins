@@ -8,6 +8,7 @@ import {
 	int,
 	listOf,
 	method,
+	nul,
 	obj,
 	oneOf,
 	opt,
@@ -66,7 +67,7 @@ export type AcpSessionInput = Static<typeof AcpSessionInput>;
 
 export const SessionView = acpPlugin.view("session");
 
-export const AcpSessionKind = acpPlugin.thing("session", {
+export const AcpSessionV2 = acpPlugin.thing("session", {
 	version: 2,
 	make: { atLeast: editor, for: "agents" },
 	state: { agent: AgentName, folder: str(), items: listOf(Item), live: Live },
@@ -93,5 +94,13 @@ export const AcpSessionKind = acpPlugin.thing("session", {
 	input: AcpSessionInput,
 });
 
+const ActivityState = obj({ state: oneOf("running", "asking", "failed", "succeeded"), at: int(), archived: bool() });
+export const AcpSessionKind = AcpSessionV2.evolve((edit) =>
+	edit
+		.addState("activity", ActivityState)
+		.addMethod("archiveActivity", obj({ archived: bool() }), nul())
+		.changeTick("read", { gives: ["agent", "folder", "items", "more", "live", "activity"] })
+		.changeTick("operate", { gives: ["read", "send", "stop", "answer", "setOption", "wake", "archiveActivity"] }),
+);
 export type AcpSessionId = IdOf<typeof AcpSessionKind>;
 export const AcpSessionId = str<AcpSessionId>();
