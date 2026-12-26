@@ -83,7 +83,7 @@ export class Step {
 export type TurnEvent =
 	| { readonly kind: "text" | "thought"; readonly text: string }
 	| { readonly kind: "step"; readonly step: Step }
-	| { readonly kind: "end"; readonly error: string | undefined; readonly aborted: boolean };
+	| { readonly kind: "end"; readonly error: string | undefined; readonly aborted: boolean; readonly denied: boolean };
 
 export type Figures = {
 	used: number;
@@ -115,6 +115,7 @@ export class AgentChat {
 	#options: readonly Option[] = [];
 	#images = false;
 	#replaying = false;
+	#denied = false;
 	#steps = new Map<string, Step>();
 	#events: TurnEvent[] = [];
 	#waiters: (() => void)[] = [];
@@ -175,6 +176,7 @@ export class AgentChat {
 		if (connection === undefined || this.#turn !== undefined) throw new Error("The agent is not ready.");
 		const prompt = this.#images ? [...content] : content.filter(({ type }) => type !== "image");
 		this.last = undefined;
+		this.#denied = false;
 		this.#turn = (async () => {
 			let error: string | undefined;
 			let aborted = false;
@@ -196,7 +198,7 @@ export class AgentChat {
 			this.#steps.clear();
 			this.#turn = undefined;
 			this.#activity?.();
-			this.#tell({ kind: "end", error, aborted });
+			this.#tell({ kind: "end", error, aborted, denied: this.#denied });
 		})();
 		this.#activity?.();
 	}
@@ -424,6 +426,7 @@ export class AgentChat {
 					allows: kind.startsWith("allow"),
 				})),
 				answer: (id) => {
+					if (step.asks?.answers.some((option) => option.id === id && !option.allows)) this.#denied = true;
 					step.asks = undefined;
 					resolve({
 						outcome: id === undefined ? { outcome: "cancelled" } : { outcome: "selected", optionId: id },

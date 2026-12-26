@@ -121,10 +121,13 @@ async function answer(turn: Turn, message: AssistantMessage, stream: AssistantMe
 				spend(message, chat, true);
 				if (turn.plain === true) chat.close();
 				message.stopReason = "aborted";
-				stream.push({ type: "error", reason: "aborted", error: { ...message, errorMessage: "Stopped" } });
+				const errorMessage = event.denied ? "Stopped after a permission request was denied." : "Stopped";
+				stream.push({ type: "error", reason: "aborted", error: { ...message, errorMessage } });
 				stream.end();
 				return;
 			}
+			if (event.denied && wordsIn(message).trim() === "")
+				part.say("text", "A permission request was denied. The agent returned no final message.");
 			if (chat.waiting.length > 0) {
 				chat.prompt(chat.waiting.splice(0));
 				part.say("text", "\n\n");
@@ -148,8 +151,9 @@ const idOf = ({ name, chat }: Turn) => `${name}/${chat.session}`;
 async function hand(turn: Turn): Promise<void> {
 	const { chat, choice, messages, plain, signal } = turn;
 	chat.rejectAll = plain === true;
-	const goesOn = chat.working && plain !== true && isAnswered(messages);
-	if (chat.working && !goesOn) await chat.stop();
+	const pending = chat.working || chat.peek() !== undefined;
+	const goesOn = pending && plain !== true && isAnswered(messages);
+	if (pending && !goesOn) await chat.stop();
 	signal?.throwIfAborted();
 	if (!goesOn) {
 		await chat.start();

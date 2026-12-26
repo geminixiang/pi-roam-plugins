@@ -119,7 +119,11 @@ it("never grants a request from a stored blanket permission", async () => {
 	assert.equal(steps.size, 0);
 });
 
-it("honors a refusal without retrying the action", async () => {
+it("consumes the final response after a refusal without prompting the agent again", async () => {
+	const ended = Promise.withResolvers<void>();
+	chat = newChat(undefined, () => {
+		if (!chat.working) ended.resolve();
+	});
 	user("edit");
 	const first = await ask();
 	const step = steps.get("t1");
@@ -127,7 +131,23 @@ it("honors a refusal without retrying the action", async () => {
 	step.asks.answer("no");
 	await run(first);
 	assert.equal(step.status, "failed");
-	assert.equal((await ask()).stopReason, "stop");
+	await ended.promise;
+	const reply = await ask();
+	assert.equal(reply.stopReason, "stop");
+	assert.equal(chat.working, false);
+	assert.match(textOf(reply).join(""), /permission request was denied/i);
+	user("echo");
+	assert.deepEqual(textOf(await ask()), ["echo"]);
+});
+
+it("explains a cancellation after a refusal without treating it as success", async () => {
+	user("edit then cancel");
+	const first = await ask();
+	steps.get("t1")?.asks?.answer("no");
+	await run(first);
+	const reply = await ask();
+	assert.equal(reply.stopReason, "aborted");
+	assert.match(reply.errorMessage ?? "", /permission request was denied/i);
 });
 
 it("gives the agent what was said while it worked once its turn is over", async () => {

@@ -65,7 +65,7 @@ const answers = {
 			};
 			return { stopReason: "end_turn", usage };
 		}
-		if (text === "edit") {
+		if (text === "edit" || text === "edit then cancel") {
 			const toolCall = { toolCallId: "t1", title: "Edit a.txt" };
 			update(sessionId, { sessionUpdate: "tool_call", ...toolCall, status: "pending" });
 			const { outcome } = await new Promise((resolve) => {
@@ -90,7 +90,7 @@ const answers = {
 				status: done ? "completed" : "failed",
 				content: [{ type: "diff", path: "a.txt", oldText: "x", newText: "y" }],
 			});
-			return { stopReason: "end_turn" };
+			return { stopReason: text === "edit then cancel" ? "cancelled" : "end_turn" };
 		}
 		for (const word of ["Hello", " from", " the", " agent"]) {
 			await sleep(text === "slow" ? 150 : 5);
