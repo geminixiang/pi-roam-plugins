@@ -2,15 +2,16 @@
 
 Plugins for [Pi Roam](https://pi.dev/roam).
 
-| Plugin                                   | What it does                                                                                                                             |
-| ---------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Mochi](plugins/pi-roam-mochi)           | A soft, round theme, in light and dark                                                                                                   |
-| [ACP agents](plugins/pi-roam-acp)        | Claude Code, Codex and Antigravity in Pi's own chat                                                                                      |
-| [Connectors](plugins/pi-roam-connectors) | Notion, Linear, Sentry and more, from cards                                                                                              |
-| [Inbox](plugins/pi-roam-inbox)           | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
-| [Dictation](plugins/pi-roam-dictation)   | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
-| [IME Enter](plugins/pi-roam-ime)         | The Enter that picks a word in an input method never sends the message                                                                   |
-| [Web Search](plugins/pi-roam-web-search) | Native web search through CLIProxyAPI                                                                                                    |
+| Plugin                                               | What it does                                                                                                                             |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [Mochi](plugins/pi-roam-mochi)                       | A soft, round theme, in light and dark                                                                                                   |
+| [ACP agents](plugins/pi-roam-acp)                    | Claude Code, Codex and Antigravity in Pi's own chat                                                                                      |
+| [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                                                              |
+| [Inbox](plugins/pi-roam-inbox)                       | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
+| [Dictation](plugins/pi-roam-dictation)               | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
+| [IME Enter](plugins/pi-roam-ime)                     | The Enter that picks a word in an input method never sends the message                                                                   |
+| [Web Search](plugins/pi-roam-web-search)             | Native web search through CLIProxyAPI                                                                                                    |
+| [Background Tasks](plugins/pi-roam-background-tasks) | Run Bash in the background and wake the conversation on completion                                                                       |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">
