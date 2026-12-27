@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.4.0]
+
+- Wait for a GitHub pull request with `start({pullRequest})`. It listens to GitHub Event Streams instead of polling, and wakes the conversation when pending checks finish or someone reviews, comments, merges or closes.
+
 ## [0.3.2]
 
 - Replay kept output before stopping or timing out, and check the person’s own access for panel controls.

@@ -28,7 +28,16 @@ const options = {
 	timeout: opt(described(int({ min: 1 }), "Time limit in seconds. Omit for no limit.")),
 	notify: opt(described(oneOf("always", "failure", "never"), "When to notify this conversation. Defaults to always.")),
 };
-export const StartArgs = obj(options);
+export const StartArgs = obj({
+	...options,
+	command: opt(options.command),
+	pullRequest: opt(
+		described(
+			str({ min: 1, max: 2048 }),
+			"GitHub pull request URL to wait on instead of a command. Finishes when its pending checks finish or it gets a review, comment, conflict or state change.",
+		),
+	),
+});
 export const Start = obj({ ...options, location: Location, conversation: ConversationKey, callId: str({ min: 1 }) });
 export type Start = Static<typeof Start>;
 

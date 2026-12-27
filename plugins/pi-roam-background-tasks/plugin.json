@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "geminixiang.background",
-	"version": "0.3.2",
+	"version": "0.4.0",
 	"title": "Background Tasks",
 	"description": "Run Bash tasks in the background and notify the conversation when they finish.",
 	"icon": "terminal",
