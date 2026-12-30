@@ -1,0 +1,20 @@
+import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
+import { CheckRow, ForumIcon } from "@earendil-works/pi-roam/v1/web";
+import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
+import { kind, names, messages } from "./contract.ts";
+export default defineFacet((_host, self) => {
+	self.contribute(Translations, messages.translations);
+	switchesPage(self, kind, {
+		makeRow: CheckRow,
+		title: messages.message("title"),
+		icon: ForumIcon,
+		switches: names,
+		note: messages.message("note"),
+		hiddenLine: messages.message("hidden"),
+		labels: {
+			rooms: { label: messages.message("rooms") },
+			read: { label: messages.message("read") },
+			poll: { label: messages.message("poll") },
+		},
+	});
+});
