@@ -54,3 +54,8 @@ test("HTTP errors omit response body", async () => {
 		message: "Matrix HTTP 403",
 	});
 });
+test("room version 12 uses a serverless room ID", () => {
+	const id = "!" + "a".repeat(43);
+	assert.deepEqual(client({ ...config, rooms: [id] }, "test", fake).rooms(), [id]);
+	assert.throws(() => client({ ...config, rooms: ["!short"] }, "test", fake));
+});

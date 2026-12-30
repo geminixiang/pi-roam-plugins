@@ -14,7 +14,7 @@ export function client(c: Config, session: string, transport = fetch) {
 		!c.user?.startsWith("@") ||
 		!Array.isArray(c.rooms) ||
 		!c.rooms.length ||
-		!c.rooms.every((x) => /^![^\s/]+:.+$/.test(x))
+		!c.rooms.every((x) => /^!(?:[A-Za-z0-9_-]{43}|[^\s/:]+:[^\s/]+)$/.test(x))
 	)
 		throw Error("Invalid Matrix config");
 	async function get(path: string, params: Record<string, string> = {}) {
