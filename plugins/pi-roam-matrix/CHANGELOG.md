@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.2.1]
+
+Register reader tools in their Pi agent namespace.
+
 ## [0.2.0]
 
 Add owner-only local Matrix registration, sign-in, room reading and logout in Global settings.
