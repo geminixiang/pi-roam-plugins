@@ -1,4 +1,4 @@
-import { admin, arr, method, obj, oneOf, Server, str, type Static } from "@earendil-works/pi-roam/v1";
+import { admin, arr, bool, evolve, method, obj, oneOf, Server, str, type Static } from "@earendil-works/pi-roam/v1";
 import { matrix } from "./plugin.ts";
 import { messages as ui } from "./messages.ts";
 export const AccountKind = matrix.thing("account", {
@@ -9,7 +9,7 @@ export const AccountKind = matrix.thing("account", {
 });
 const reply = obj({ status: str(), user: str(), rooms: arr(obj({ id: str(), name: str() })), lines: arr(str()) });
 export type Reply = Static<typeof reply>;
-export const Account = matrix.remote("account-access", {
+const AccountV1 = matrix.remote("account-access", {
 	version: 1,
 	params: {},
 	hostAddress: () => Server(),
@@ -24,3 +24,11 @@ export const Account = matrix.remote("account-access", {
 		logout: method(obj({}), reply),
 	},
 });
+
+const request = obj({ room: str({ max: 512 }), user: str(), name: str() });
+const invite = obj({ id: str(), name: str(), space: bool() });
+const report = obj({ account: reply, invites: arr(invite) });
+export type Invite = Static<typeof invite>;
+export const Account = evolve(AccountV1, (edit) =>
+	edit.addMethod("rooms", obj({ room: str({ max: 512 }) }), report).addMethod("accept", request, report),
+);

@@ -1,3 +1,6 @@
+import { requestForm } from "@earendil-works/pi-roam/v1/web";
+import { Follow } from "./follow.ts";
+import { FollowForm } from "./follow-form.tsx";
 import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
 import { matrix } from "./plugin.ts";
 import { MatrixButton } from "./sidebar.tsx";
@@ -9,6 +12,7 @@ import { CheckRow, ForumIcon } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { kind, names, messages } from "./contract.ts";
 export default defineFacet((_host, self) => {
+	requestForm(self, Follow, FollowForm, { icon: ForumIcon });
 	self.contribute(CodingRailSections, [
 		{ slot: "header", part: matrix.id("sidebar"), order: 4, component: MatrixButton },
 	]);

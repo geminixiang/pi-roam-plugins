@@ -1,3 +1,12 @@
+import { serveWorkspaceAccess } from "./workspace-access-server.ts";
+import { serveSlackLogin } from "./slack-login.ts";
+import { serveFlow } from "./flow-server.ts";
+import { serveTrust } from "./trust-store.ts";
+import { serveRequestTypes } from "@earendil-works/pi-roam/v1/server";
+import { Follow } from "./follow.ts";
+import { serveConfirmation } from "./confirmation-server.ts";
+import { serveGrants } from "./grants-server.ts";
+import { serveSubscriptions } from "./subscription-server.ts";
 import { serveAccounts } from "./account-server.ts";
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { switchesValue } from "@earendil-works/pi-roam/v1/harness";
@@ -5,7 +14,14 @@ import { serveToolSwitches } from "@earendil-works/pi-roam/v1/server/harness";
 import { kind, names } from "./contract.ts";
 import { matrix } from "./plugin.ts";
 const state = matrix.thingValue(kind, "switches", switchesValue(names));
-export default defineFacet((host) => {
-	serveAccounts(host);
+export default defineFacet((host, self) => {
+	serveRequestTypes(self, [Follow]);
+	serveConfirmation(host);
+	serveAccounts(host, serveSlackLogin(host));
+	serveWorkspaceAccess(host);
+	serveGrants(host);
+	serveTrust(host);
+	serveSubscriptions(host);
+	serveFlow(host);
 	serveToolSwitches(host, kind, names, state);
 });

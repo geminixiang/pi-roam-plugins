@@ -1,6 +1,6 @@
-import { Slack } from "./slack.ts";
-import { provision } from "./slack-server.ts";
-import { result as slackResult, slackFlow } from "./slack-flow.ts";
+import { bridgeFor, managementRoom } from "./bridges.ts";
+import { acceptInvitation, invitations, roomName, type SyncRooms } from "./invitations.ts";
+
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -17,12 +17,13 @@ import {
 	type Context,
 	type FacetHost,
 	type PiRoamPrincipal,
+	type Reference,
 } from "@earendil-works/pi-roam/v1";
 import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
 import { matrix } from "./plugin.ts";
 import { delayMs, waitStatus } from "./cooldown.ts";
 import { OneThing, admitOwner, thingServer } from "@earendil-works/pi-roam/v1/server";
-import { Account, AccountKind, type Reply } from "./account.ts";
+import { Account, AccountKind, type Reply, type Invite } from "./account.ts";
 import { client } from "./client.ts";
 import { localReader } from "./local.ts";
 const sessions = matrix.table("owner-credentials", {
@@ -31,7 +32,7 @@ const sessions = matrix.table("owner-credentials", {
 	key: ["person"],
 });
 const handleRow = obj({ thing: ThingId, token: str() });
-const store = matrix.local("stored-session", {
+export const store = matrix.local("stored-session", {
 	version: 1,
 	params: {},
 	members: {
@@ -48,11 +49,71 @@ class RateLimited extends Error {
 	}
 }
 class InvalidSession extends Error {}
-const origin = "https://127.0.0.1:18008";
+export const origin = "https://127.0.0.1:18008";
 const empty = (status: string): Reply => ({ status, user: "", rooms: [], lines: [] });
-const cert = () => readFile(join(homedir(), ".local/share/pi-matrix/local.crt"), "utf8");
-function post(ca: string, path: "login" | "logout", body: object, token?: string) {
-	return new Promise<{ access_token?: string; user_id?: string }>((resolve, reject) => {
+export const cert = () => readFile(join(homedir(), ".local/share/pi-matrix/local.crt"), "utf8");
+export async function credentials(
+	secrets: Reference<typeof Secrets>,
+	row: { thing: ThingId; token: string },
+	ctx: Context,
+) {
+	const value = await withSecret(
+		secrets,
+		row,
+		(bytes) => JSON.parse(new TextDecoder().decode(bytes)) as { user: string; token: string },
+		ctx,
+	);
+	return { ...value, ca: await cert() };
+}
+export async function syncRooms({ ca, token }: Awaited<ReturnType<typeof credentials>>) {
+	const get = localReader(origin, ca);
+	const url = new URL("/_matrix/client/v3/sync", origin);
+	const none = { types: [] };
+	url.searchParams.set(
+		"filter",
+		JSON.stringify({
+			presence: none,
+			account_data: none,
+			room: {
+				timeline: none,
+				account_data: none,
+				ephemeral: none,
+				state: {
+					types: ["m.room.name", "m.room.canonical_alias", "m.room.member", "m.room.create"],
+					lazy_load_members: false,
+				},
+			},
+		}),
+	);
+	url.searchParams.set("set_presence", "offline");
+	const res = await get(url, {
+		method: "GET",
+		redirect: "error",
+		headers: { Authorization: "Bearer " + token },
+		signal: AbortSignal.timeout(15000),
+	});
+	const data: { rooms?: SyncRooms } = await res.json();
+	const synced = data.rooms ?? {};
+	return synced;
+}
+export function joinedRooms(synced: SyncRooms) {
+	const rooms = Object.entries(synced.join ?? {}).flatMap(([id, entry], index) => {
+		const events = entry.state?.events ?? [];
+		if (events.some((e) => e.type === "m.room.create" && e.content?.type === "m.space")) return [];
+		const management = events.find(
+			(e) => e.type === "m.room.member" && bridgeFor(e.state_key) && e.content?.membership === "join",
+		);
+		return [
+			{
+				id,
+				name: roomName(events, managementRoom(management?.state_key) ?? "未命名聊天室 " + (index + 1)),
+			},
+		];
+	});
+	return rooms;
+}
+export function post(ca: string, path: "login" | "logout" | `rooms/${string}/join`, body: object, token?: string) {
+	return new Promise<{ access_token?: string; user_id?: string; room_id?: string }>((resolve, reject) => {
 		const req = request(
 			origin + "/_matrix/client/v3/" + path,
 			{
@@ -119,9 +180,9 @@ function register(name: string, password: string) {
 	});
 }
 export function validName(name: string) {
-	return /^[a-z0-9][a-z0-9._-]{0,59}$/.test(name) && name !== "slackbot";
+	return /^[a-z0-9][a-z0-9._-]{0,59}$/.test(name) && !bridgeFor(`@${name}:matrix.localhost`);
 }
-export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
+export function serveAccounts(host: FacetHost<PiRoamPrincipal>, cancel: (person: string) => Promise<void>) {
 	thingServer(host, AccountKind, { implement: () => ({}) });
 	host.serve(store, (_params, self) => {
 		const table = self.table(sessions);
@@ -143,49 +204,8 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				}, ctx),
 		};
 	});
-	let locked = false;
+	let tail = Promise.resolve();
 	let retryAt = 0;
-	const flows = new Map<string, ReturnType<typeof slackFlow>>();
-	host.serve(
-		Slack,
-		(_params, principal, _grant, self) => {
-			if (principal.kind !== "person") throw Error("Owner required");
-			const person = principal.person;
-			const rows = self.get(store, {});
-			const secrets = self.get(Secrets, {});
-			return {
-				change: async (q, ctx) => {
-					const row = await rows.load({ person }, ctx);
-					if (!row) return slackResult("請先登入 Matrix", "error");
-					const valid = await withSecret(
-						secrets,
-						{ thing: row.thing, token: row.token },
-						async (bytes) => {
-							const auth = JSON.parse(new TextDecoder().decode(bytes));
-							if (auth.user !== "@owner:matrix.localhost") return false;
-							const read = localReader(origin, await cert());
-							const me = await read(new URL("/_matrix/client/v3/account/whoami", origin), {
-								method: "GET",
-								redirect: "error",
-								headers: { Authorization: `Bearer ${auth.token}` },
-								signal: AbortSignal.timeout(12000),
-							});
-							return (await me.json()).user_id === auth.user;
-						},
-						ctx,
-					).catch(() => false);
-					if (!valid) return slackResult("請重新確認本機 Matrix owner 的登入狀態。", "error");
-					let flow = flows.get(person);
-					if (!flow) {
-						flow = slackFlow(provision);
-						flows.set(person, flow);
-					}
-					return flow.change(q);
-				},
-			};
-		},
-		{ admit: admitOwner, untraced: true },
-	);
 	host.serve(
 		Account,
 		(_params, principal, _grant, self) => {
@@ -198,9 +218,7 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				return rows.load({ person }, ctx);
 			}
 			async function forget(ctx: Context) {
-				const pending = flows.get(person);
-				flows.delete(person);
-				if (pending) await pending.cancel();
+				await cancel(person);
 				const row = await record(ctx);
 				if (!row) return;
 				await rows.drop({ person }, ctx);
@@ -209,13 +227,7 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 			async function saved(ctx: Context) {
 				const row = await record(ctx);
 				if (!row) return;
-				const value = await withSecret(
-					secrets,
-					{ thing: row.thing, token: row.token },
-					(bytes) => JSON.parse(new TextDecoder().decode(bytes)) as { user: string; token: string },
-					ctx,
-				);
-				return { ...value, ca: await cert() };
+				return credentials(secrets, row, ctx);
 			}
 			async function persist(ctx: Context, user: string, token: string) {
 				const thing = await until(account.thing, (id) => id !== "", ctx);
@@ -233,9 +245,12 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				}
 			}
 			const guard = async (ctx: Context, fn: () => Promise<Reply>) => {
-				if (locked) return empty("請等目前的操作完成，再點重新整理");
-				locked = true;
+				const previous = tail;
+				const lock = Promise.withResolvers<void>();
+				tail = lock.promise;
+				await previous;
 				try {
+					ctx.abortSignal?.throwIfAborted();
 					return await fn();
 				} catch (error) {
 					if (error instanceof RateLimited) {
@@ -248,62 +263,53 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 					}
 					return empty("操作失敗，請確認 Matrix 服務、帳號或保險庫。暫時斷線不會清除登入。");
 				} finally {
-					locked = false;
+					lock.resolve();
 				}
 			};
-			async function view(ctx: Context, room: string) {
+			async function view(
+				ctx: Context,
+				room: string,
+				pending?: Invite[],
+				choice?: { room: string; user: string; name: string },
+			): Promise<Reply> {
 				const active = await saved(ctx);
-				if (!active) return empty(retryAt > Date.now() ? waitStatus(retryAt) : "");
+				if (!active) {
+					if (retryAt > Date.now()) return empty(waitStatus(retryAt));
+					try {
+						const res = await localReader(origin, await cert())(new URL("/_matrix/client/v3/login", origin), {
+							method: "GET",
+							redirect: "error",
+							signal: AbortSignal.timeout(4000),
+						});
+						if (!(await res.json()).flows?.some((f: { type: string }) => f.type === "m.login.password"))
+							return empty("本機 Matrix 未提供密碼登入，請檢查伺服器設定。");
+						return empty("");
+					} catch {
+						return empty("尚未連上本機 Matrix。請先確認 Synapse 已啟動且本機憑證有效。");
+					}
+				}
 				const { token, user, ca } = active;
-				const get = localReader(origin, ca);
-				const url = new URL("/_matrix/client/v3/sync", origin);
-				const none = { types: [] };
-				url.searchParams.set(
-					"filter",
-					JSON.stringify({
-						presence: none,
-						account_data: none,
-						room: {
-							timeline: none,
-							account_data: none,
-							ephemeral: none,
-							state: {
-								types: ["m.room.name", "m.room.canonical_alias", "m.room.member"],
-								lazy_load_members: false,
-							},
-						},
-					}),
-				);
-				url.searchParams.set("set_presence", "offline");
-				const res = await get(url, {
-					method: "GET",
-					redirect: "error",
-					headers: { Authorization: "Bearer " + token },
-					signal: AbortSignal.timeout(15000),
-				});
-				const data = await res.json();
-				const rooms = Object.keys(data.rooms?.join ?? {}).map((id, index) => {
-					const events: {
-						state_key?: string;
-						type?: string;
-						content?: { name?: string; alias?: string; membership?: string };
-					}[] = data.rooms.join[id].state?.events ?? [];
-					const n =
-						events.find((e) => e.content?.name)?.content?.name ??
-						events.find((e) => e.content?.alias)?.content?.alias ??
-						(events.some(
-							(e) =>
-								e.type === "m.room.member" &&
-								e.state_key === "@slackbot:matrix.localhost" &&
-								e.content?.membership === "join",
-						)
-							? "Slack Bridge 管理聊天室"
-							: id);
-					return { id, name: typeof n === "string" && n !== id ? n : `未命名聊天室 ${index + 1}` };
-				});
+				const synced = await syncRooms(active);
+				if (choice) {
+					let status = "邀請已變更，請重新確認。";
+					try {
+						if (await acceptInvitation(synced, user, choice, (path) => post(ca, path, {}, token)))
+							status = "已接受邀請。加入聊天室不會自動授權 Agent。";
+					} catch {
+						status = "未能確認加入結果，請重新整理聊天室。";
+					}
+					const latest = await view(ctx, "", pending);
+					return { ...latest, status };
+				}
+				pending?.push(...invitations(synced, user));
+				const rooms = joinedRooms(synced);
 				const lines: string[] = [];
 				if (room && rooms.some((r) => r.id === room)) {
-					const reader = client({ origin, user, token, rooms: [room], session: "owner" }, "owner", get);
+					const reader = client(
+						{ origin, user, token, rooms: [room], session: "owner" },
+						"owner",
+						localReader(origin, ca),
+					);
 					for (const e of await reader.read(room))
 						lines.push(`${e.sender}：${"encrypted" in e ? "[加密訊息]" : e.body}`);
 				}
@@ -314,7 +320,14 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 					status: room ? "最近 30 個事件中的文字訊息" : "",
 				};
 			}
+			async function report(ctx: Context, room: string, choice?: { room: string; user: string; name: string }) {
+				const invites: Invite[] = [];
+				const details = await guard(ctx, () => view(ctx, room, invites, choice));
+				return { account: details, invites };
+			}
 			return {
+				rooms: ({ room }, ctx) => report(ctx, room),
+				accept: (choice, ctx) => report(ctx, "", choice),
 				login: ({ mode, name, password }, ctx) =>
 					guard(ctx, async () => {
 						if (await record(ctx)) return view(ctx, "");
@@ -354,6 +367,6 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 					}),
 			};
 		},
-		{ admit: admitOwner, untraced: true },
+		{ admit: admitOwner, untraced: true, accepts: { 1: {} } },
 	);
 }

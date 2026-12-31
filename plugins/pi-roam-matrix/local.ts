@@ -1,5 +1,11 @@
 import { get } from "node:https";
 import { X509Certificate } from "node:crypto";
+export function readerPath(path: string) {
+	return (
+		path.startsWith("/_matrix/client/v3/") ||
+		/^\/_matrix\/client\/v1\/rooms\/[^/]+\/relations\/[^/]+\/m\.thread$/.test(path)
+	);
+}
 export function localReader(origin: string, certificate: string): typeof fetch {
 	const url = new URL(origin);
 	if (url.origin !== origin || url.protocol !== "https:" || url.hostname !== "127.0.0.1")
@@ -12,7 +18,7 @@ export function localReader(origin: string, certificate: string): typeof fetch {
 				input.origin !== origin ||
 				input.username ||
 				input.password ||
-				!input.pathname.startsWith("/_matrix/client/v3/") ||
+				!readerPath(input.pathname) ||
 				init?.method !== "GET" ||
 				init.redirect !== "error"
 			)

@@ -1,8 +1,12 @@
+import { localOwner } from "./bridges.ts";
+import { FlowView, titles, type Destination } from "./flow-view.tsx";
+import { AgentView } from "./agent-view.tsx";
 import { SlackPanel } from "./slack-view.tsx";
 import { deadline } from "./cooldown.ts";
 import { useState, useEffect, useRef } from "react";
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import {
+	ArrowBackIcon,
 	type ThingSettingsProps,
 	useHeld,
 	useMe,
@@ -10,7 +14,7 @@ import {
 	useAction,
 	ErrorLine,
 } from "@earendil-works/pi-roam/v1/web";
-import { Account, type AccountKind, type Reply } from "./account.ts";
+import { Account, type AccountKind, type Reply, type Invite } from "./account.ts";
 const read = [] as const;
 export function AccountSettings({ readOnly }: ThingSettingsProps<typeof AccountKind>) {
 	const me = useMe();
@@ -28,6 +32,8 @@ function Connect() {
 }
 function Panel({ held }: { held: Held<typeof Account> }) {
 	const action = useAction(held);
+	const [page, open] = useState<Destination>();
+	const [invites, setInvites] = useState<Invite[]>([]);
 	const [reply, set] = useState<Reply>();
 	const [loading, load] = useState(true);
 	const [now, tick] = useState(Date.now);
@@ -37,21 +43,24 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 	useEffect(() => {
 		actions.current = action;
 	}, [action]);
-	const { inspect } = held.plain;
+	const { rooms } = held.plain;
 	useEffect(() => {
 		let ignore = false;
 		void actions.current
-			.overlap((ctx) => inspect({ room: "" }, ctx))
+			.overlap((ctx) => rooms({ room: "" }, ctx))
 			.then((result) => {
 				if (ignore) return;
-				if (result.kind === "done") set(result.value);
+				if (result.kind === "done") {
+					set(result.value.account);
+					setInvites(result.value.invites);
+				}
 				tick(Date.now());
 				load(false);
 			});
 		return () => {
 			ignore = true;
 		};
-	}, [inspect]);
+	}, [rooms]);
 	useEffect(() => {
 		if (!until) return;
 		const interval = setInterval(() => {
@@ -75,52 +84,101 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 		color: "inherit",
 		background: "transparent",
 	};
-	async function run(which: "login" | "inspect" | "logout", room = "") {
+	async function run(which: "login" | "inspect" | "logout" | "accept", room = "", title = "") {
 		if (action.pending) return;
-		const result = await action.run((ctx) =>
-			which === "login"
-				? held.plain.login({ name, password: pwd, mode: create ? "create" : "login" }, ctx)
-				: which === "logout"
-					? held.plain.logout({}, ctx)
-					: held.plain.inspect({ room }, ctx),
-		);
+		const result = await action.run(async (ctx) => {
+			if (which === "logout") return { account: await held.plain.logout({}, ctx), invites: [] };
+			if (which === "login") {
+				const account = await held.plain.login({ name, password: pwd, mode: create ? "create" : "login" }, ctx);
+				if (!account.user) return { account, invites: [] };
+			}
+			if (which === "accept") return held.plain.accept({ room, user: reply?.user ?? "", name: title }, ctx);
+			return rooms({ room }, ctx);
+		});
 		password("");
 		confirm("");
 		tick(Date.now());
-		if (result.kind === "done") set(result.value);
+		if (result.kind === "done") {
+			if (!result.value.account.user) open(undefined);
+			else if (which === "login" && result.value.account.user === localOwner) open({ kind: "slack" });
+			set(result.value.account);
+			setInvites(result.value.invites);
+		}
 	}
 	if (loading) return <Text>正在恢復 Matrix 登入…</Text>;
+	if (reply?.user && page?.kind === "agent")
+		return <AgentView reply={reply} session={page.session} back={() => open(undefined)} />;
+	if (reply?.user && !page)
+		return <FlowView rooms={reply.rooms.length} owner={reply.user === localOwner} open={open} />;
 	return (
 		<Stack gap="medium" align="stretch">
-			<Text>本機 Matrix · matrix.localhost</Text>
 			{reply?.user ? (
 				<>
-					<Text>{reply.user}</Text>
-					{reply.user === "@owner:matrix.localhost" && <SlackPanel />}
-					<Button disabled={action.pending} onClick={() => run("inspect")}>
-						重新整理聊天室
-					</Button>
-					{reply.rooms.length === 0 && <Text>目前尚未加入聊天室。</Text>}
-					{reply.rooms.map((r) => (
-						<Button
-							key={r.id}
-							hierarchy="secondary"
-							disabled={action.pending}
-							onClick={() => run("inspect", r.id)}
-						>
-							{r.name}
-						</Button>
-					))}
-					<Button disabled={action.pending} hierarchy="secondary" onClick={() => run("logout")}>
-						登出 Matrix
-					</Button>
+					{page && (
+						<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+							<Button
+								hierarchy="tertiary"
+								iconStart={<ArrowBackIcon />}
+								onClick={() => {
+									set({ ...reply, lines: [], status: "" });
+									open(undefined);
+								}}
+							>
+								返回
+							</Button>
+							<strong>{titles[page.kind]}</strong>
+						</div>
+					)}
+					{page?.kind === "slack" && reply.user === localOwner && <SlackPanel />}
+					{page?.kind === "matrix" && (
+						<Stack align="stretch" gap="small">
+							<Text>{reply.user}</Text>
+							<Button disabled={action.pending} onClick={() => run("inspect")}>
+								重新整理聊天室
+							</Button>
+							{invites.length > 0 && (
+								<Stack align="stretch" gap="small">
+									<Text>待接受邀請（{invites.length}）</Text>
+									<Text>加入不會自動授權 Agent。加入工作區空間也不會自動加入聊天室。</Text>
+									{invites.map((r) => (
+										<Stack key={r.id} align="stretch" gap="small">
+											<div style={{ overflowWrap: "anywhere" }}>
+												{r.space ? "工作區空間 · " : ""}
+												{r.name}
+											</div>
+											<Button disabled={action.pending} onClick={() => run("accept", r.id, r.name)}>
+												接受邀請
+											</Button>
+										</Stack>
+									))}
+								</Stack>
+							)}
+							{reply.rooms.length === 0 && <Text>目前尚未加入聊天室。</Text>}
+							{reply.rooms.map((r) => (
+								<Button
+									key={r.id}
+									hierarchy="secondary"
+									disabled={action.pending}
+									onClick={() => run("inspect", r.id)}
+								>
+									{r.name}
+								</Button>
+							))}
+							<Button disabled={action.pending} hierarchy="secondary" onClick={() => run("logout")}>
+								登出 Matrix
+							</Button>
+						</Stack>
+					)}
 				</>
 			) : (
 				<>
+					<strong>{create ? "建立本機 Matrix 帳號" : "先連接本機 Matrix"}</strong>
 					<Text>
-						請使用 Matrix 帳號，不是 Slack 密碼。登入憑證會存入 Roam 保險庫，直到登出或失效。此頁不授權 Agent
-						讀取訊息。
+						{create
+							? "首次設定請使用 owner 作為主帳號。"
+							: "請用本機 Matrix 密碼，不是 Slack 密碼。登入後再選要連接的平台。"}
 					</Text>
+					{reply?.status && !until && <Text>{reply.status}</Text>}
 					<label>
 						帳號
 						<input
@@ -169,23 +227,29 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 							if (!until) set(undefined);
 						}}
 					>
-						{create ? "使用已有帳號" : "建立新帳號"}
+						{create ? "已有帳號？返回登入" : "第一次使用？建立本機帳號"}
 					</Button>
 				</>
 			)}
-			<ErrorLine text={action.error} />
-			<output>
-				{until
-					? seconds
-						? `登入次數已達上限，請等 ${seconds} 秒再試。`
-						: "可以重新登入了。"
-					: (reply?.status ?? "")}
-			</output>
-			{reply?.lines.map((line, i) => (
-				<div key={i} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-					{line}
-				</div>
-			))}
+			{(!reply?.user || page?.kind === "matrix") && (
+				<>
+					<ErrorLine text={action.error} />
+					<output>
+						{until
+							? seconds
+								? `登入次數已達上限，請等 ${seconds} 秒再試。`
+								: "可以重新登入了。"
+							: reply?.user
+								? reply.status
+								: ""}
+					</output>
+					{reply?.lines.map((line, i) => (
+						<div key={i} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+							{line}
+						</div>
+					))}
+				</>
+			)}
 		</Stack>
 	);
 }

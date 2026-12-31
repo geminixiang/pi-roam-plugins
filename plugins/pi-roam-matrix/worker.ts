@@ -1,9 +1,17 @@
 import { agentTool, contribute, defineFacet, obj, opt, str } from "@earendil-works/pi-roam/v1";
 import { WorkerRuntime } from "@earendil-works/pi-roam/v1/worker";
-import { answered, defineTool, switchedTools, switchesTools } from "@earendil-works/pi-roam/v1/worker/harness";
+import {
+	answered,
+	defineTool,
+	HarnessPlugins,
+	SessionSettings,
+	switchedTools,
+	switchesTools,
+} from "@earendil-works/pi-roam/v1/worker/harness";
 import { kind, names } from "./contract.ts";
 import { matrix } from "./plugin.ts";
 import { connect } from "./settings.ts";
+import { subscriptionTools } from "./subscription-tools.ts";
 const response = (data: unknown) => answered({ json: JSON.stringify(data) });
 export default defineFacet((host, self) => {
 	switchesTools(self, kind, {
@@ -13,6 +21,13 @@ export default defineFacet((host, self) => {
 	});
 	contribute(host, matrix.id("reader"), (part) => {
 		const session = part.registry(WorkerRuntime).value.session;
+		const settings = part.registry(SessionSettings);
+		part.contribute(HarnessPlugins, [
+			subscriptionTools(() => {
+				const current = settings.value;
+				return current?.known && !current.ended ? current.main : undefined;
+			}),
+		]);
 
 		const schema = obj({ json: str() });
 		switchedTools(part, kind, [

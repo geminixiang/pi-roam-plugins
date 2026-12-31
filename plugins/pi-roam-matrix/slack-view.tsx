@@ -1,3 +1,4 @@
+import { WorkspaceSettings } from "./workspace-access-view.tsx";
 import { useEffect, useRef, useState } from "react";
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import { type Held, useHeld, useAction, ErrorLine } from "@earendil-works/pi-roam/v1/web";
@@ -18,6 +19,7 @@ function Form({ held }: { held: Held<typeof Slack> }) {
 	const action = useAction(held);
 	const { change } = held.plain;
 	const ref = useRef(action);
+	const [revision, refresh] = useState(0);
 	const [reply, set] = useState<SlackReply>();
 	const [value, edit] = useState("");
 	const [consent, allow] = useState(false);
@@ -46,12 +48,14 @@ function Form({ held }: { held: Held<typeof Slack> }) {
 		);
 		edit("");
 		allow(false);
-		if (r.kind === "done") set(r.value);
+		if (r.kind === "done") {
+			set(r.value);
+			refresh((x) => x + 1);
+		}
 	}
 	return (
-		<div style={{ border: "1px solid #8885", borderRadius: 12, padding: 14 }}>
+		<>
 			<Stack gap="small" align="stretch">
-				<strong>Slack</strong>
 				{!reply && !action.error && <Text>正在檢查連線…</Text>}
 				{reply?.accounts.map((a, i) => (
 					<Text key={i}>
@@ -66,7 +70,10 @@ function Form({ held }: { held: Held<typeof Slack> }) {
 					</Text>
 				))}
 				{reply?.status && <Text>{reply.status}</Text>}
-				{reply && !step && !reply.accounts.length && <Text>尚未連接工作區</Text>}
+				{reply && !step && !reply.accounts.length && (
+					<Text>用工作信箱連接 Slack。若需要人機驗證，必須改用相容的 mautrix-manager。</Text>
+				)}
+				{reply && !label && <WorkspaceSettings key={revision} />}
 				{label ? (
 					<>
 						<label>
@@ -128,18 +135,20 @@ function Form({ held }: { held: Held<typeof Slack> }) {
 					</>
 				) : (
 					<>
-						{reply && step !== "error" && (
-							<Button disabled={action.pending} onClick={() => send("start")}>
-								{step === "blocked" ? "重新開始" : reply.accounts.length ? "連接其他工作區" : "連接 Slack"}
+						<Stack gap="small" align="stretch">
+							{reply && step !== "error" && step !== "blocked" && (
+								<Button disabled={action.pending} onClick={() => send("start")}>
+									{reply.accounts.length ? "連接其他工作區" : "連接 Slack"}
+								</Button>
+							)}
+							<Button hierarchy="secondary" disabled={action.pending} onClick={() => send("status")}>
+								更新 Slack 狀態
 							</Button>
-						)}
-						<Button hierarchy="secondary" disabled={action.pending} onClick={() => send("status")}>
-							更新 Slack 狀態
-						</Button>
+						</Stack>
 					</>
 				)}
 				<ErrorLine text={action.error} />
 			</Stack>
-		</div>
+		</>
 	);
 }

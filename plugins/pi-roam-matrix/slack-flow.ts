@@ -4,7 +4,7 @@ export type Answer = {
 	step_id?: string;
 	login_id?: string;
 	user_input?: { fields?: { id: string; options?: (string | { value?: string; id?: string; label?: string })[] }[] };
-	logins?: { name?: string; profile?: { name?: string }; state?: { state_event?: string } }[];
+	logins?: { id?: string; name?: string; profile?: { name?: string }; state?: { state_event?: string } }[];
 };
 export type Call = (route: string, form?: Record<string, string>) => Promise<Answer>;
 const fields: Record<string, string> = {
@@ -57,7 +57,7 @@ export function slackFlow(call: Call) {
 			await cancel();
 			return result(
 				step === "email_captcha"
-					? "Slack 要求人機驗證。Roam 無法顯示 Bridge 的內嵌驗證，這次登入已停止。一般 Slack 網頁登入不會連接 Bridge。"
+					? "Slack 要求人機驗證，這次登入已停止。請在支援此驗證的 mautrix-manager 完成 Email 登入，再回來按「更新 Slack 狀態」。一般 Slack 網頁登入不會連接 Bridge。"
 					: "此工作區要求瀏覽器或 SSO 驗證，目前 Roam 無法接續。未連接 Slack。",
 				"blocked",
 			);
