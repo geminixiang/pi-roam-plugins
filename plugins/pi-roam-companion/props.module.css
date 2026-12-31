@@ -1,0 +1,95 @@
+@media (prefers-reduced-motion: no-preference) {
+	.moving[data-prop="magnifier"] {
+		transform-origin: 52px 52px;
+		animation: scan 2s ease-in-out infinite;
+	}
+	.moving [data-hand] {
+		animation: tap 0.42s ease-in-out infinite alternate;
+	}
+	.moving [data-hand="right"] {
+		animation-delay: -0.42s;
+	}
+	.moving [data-cursor] {
+		animation: blink 0.85s steps(2) infinite;
+	}
+	.moving [data-page] {
+		transform-origin: 32px 50px;
+		animation: page 2.3s ease-in-out infinite;
+	}
+	.moving[data-prop="folder"] [data-page] {
+		animation: pack 1.6s ease-in-out infinite;
+	}
+	.moving [data-pencil] {
+		transform-origin: 36px 57px;
+		animation: scribble 0.7s ease-in-out infinite;
+	}
+	.moving[data-prop="zzz"],
+	.moving[data-prop="bulb"] {
+		animation: float 2.8s ease-in-out infinite alternate;
+	}
+	.moving[data-prop="wrench"] {
+		transform-origin: 46px 54px;
+		animation: turn 0.9s ease-in-out infinite alternate;
+	}
+}
+@keyframes scan {
+	0%,
+	100% {
+		transform: rotate(8deg);
+	}
+	50% {
+		transform: rotate(-14deg) translate(-3px, 1px);
+	}
+}
+@keyframes tap {
+	to {
+		transform: translateY(-5px);
+	}
+}
+@keyframes blink {
+	50% {
+		opacity: 0;
+	}
+}
+@keyframes page {
+	0%,
+	62% {
+		transform: scaleX(1);
+	}
+	98%,
+	100% {
+		transform: scaleX(-1);
+	}
+}
+@keyframes pack {
+	0%,
+	100% {
+		transform: translateY(6px);
+	}
+	50% {
+		transform: translateY(-3px);
+	}
+}
+@keyframes scribble {
+	0%,
+	100% {
+		transform: translateX(-7px);
+	}
+	35% {
+		transform: translate(-3px, -2px) rotate(-9deg);
+	}
+	70% {
+		transform: translateX(3px);
+	}
+}
+@keyframes float {
+	to {
+		transform: translateY(-3px);
+		opacity: 0.55;
+	}
+}
+@keyframes turn {
+	to {
+		transform: rotate(-24deg);
+	}
+}

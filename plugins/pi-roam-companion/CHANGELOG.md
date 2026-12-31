@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.5.2]
+
+- Keep pinned companions below Search when the desktop sidebar is collapsed. Select one to open its session.
+
+## [0.5.1]
+
+- Sleep immediately at rest and use animated tools for searches, commands, reading and writing.
+
+## [0.5.0]
+
+- Add Puppy, Panda, Penguin, Owl and Axolotl to the second row of the picker. Existing personal choices keep their original marks.
+
+## [0.4.1]
+
+- Move the phone mascot to the chat tab strip so messages remain readable.
+
+## [0.4.0]
+
+- Map every native main run and step to motion, with extra cues for typing, dictation, requests, background work, replies and rest.
+
+## [0.3.2]
+
+- Pick a mascot in a short bottom drawer on phones. A single tap applies the choice and returns to chat on all screens.
+
+## [0.3.1]
+
+- Float a fixed-size mascot over the chat and show activity through motion instead of labels. Tap to open the profile.
+
+## [0.2.0]
+
+- Animate the original SVGs while working. Tap the larger mascot for a greeting. Motion respects the system setting and can be turned off locally.
+
 ## [0.1.0]
 
 - Personal session mascots in the native sidebar.

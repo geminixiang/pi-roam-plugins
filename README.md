@@ -6,6 +6,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | [Mochi](plugins/pi-roam-mochi)                       | A soft, round theme, in light and dark                                                                                                   |
 | [Companion](plugins/pi-roam-companion)               | Optional personal mascots and live status on session rows                                                                                |
+| [Subagent Reuse](plugins/pi-roam-reuse)              | Find native helpers by prior assignments and reports, including archived conversations                                                   |
 | [ACP agents](plugins/pi-roam-acp)                    | Claude Code, Codex and Antigravity in Pi's own chat                                                                                      |
 | [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                                                              |
 | [Inbox](plugins/pi-roam-inbox)                       | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |

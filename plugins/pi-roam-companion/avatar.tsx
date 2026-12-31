@@ -1,3 +1,6 @@
+import { Prop } from "./props.tsx";
+import type { Motion } from "./motion.ts";
+import type { Ref } from "react";
 function Silhouette({ kind }: { kind: string }) {
 	switch (kind) {
 		case "fox":
@@ -47,6 +50,67 @@ function Silhouette({ kind }: { kind: string }) {
 					<ellipse cx="32" cy="43" rx="11" ry="9" fill="#ffdfb9" stroke="none" />
 				</g>
 			);
+		case "puppy":
+			return (
+				<>
+					<path fill="#f4cb8f" stroke="#a37351" d="M8 37C8 17 19 11 32 11S56 17 56 37Q58 58 32 58T8 37Z" />
+					<path
+						fill="#b97950"
+						stroke="#8f593e"
+						d="M21 14C11 5 2 23 2 37Q3 48 12 41Q15 23 21 14ZM43 14C53 5 62 23 62 37Q61 48 52 41Q49 23 43 14Z"
+					/>
+					<path fill="#fff1d6" d="M29 20Q32 14 35 20L37 35C49 43 40 52 32 50C24 52 15 43 27 35Z" />
+					<path fill="#ed8b86" stroke="#985953" d="M28 44V48C28 55 36 55 36 48V44Z" />
+				</>
+			);
+		case "panda":
+			return (
+				<g fill="#464856">
+					<circle cx="14" cy="17" r="11" />
+					<circle cx="50" cy="17" r="11" />
+					<path fill="#fffaf0" stroke="#545461" d="M5 39C5 24 15 12 32 12S59 24 59 39Q59 58 32 58T5 39Z" />
+					<ellipse cx="20" cy="35" rx="8" ry="10" transform="rotate(32 20 35)" />
+					<ellipse cx="44" cy="35" rx="8" ry="10" transform="rotate(-32 44 35)" />
+				</g>
+			);
+		case "penguin":
+			return (
+				<>
+					<path
+						fill="#50728a"
+						stroke="#385369"
+						d="M5 40Q6 14 27 11L23 5Q34 5 36 11Q58 14 59 40Q60 59 32 59T5 40Z"
+					/>
+					<path fill="#f4fbf6" d="M32 28C23 13 10 26 10 41Q10 56 32 56T54 41C54 26 41 13 32 28Z" />
+				</>
+			);
+		case "owl":
+			return (
+				<>
+					<path
+						fill="#b17e68"
+						stroke="#80584c"
+						d="M7 25L6 9Q14 10 21 16Q32 12 43 16Q50 10 58 9L57 25C67 48 50 58 32 58S-3 48 7 25Z"
+					/>
+					<path fill="#f8dfb3" d="M32 30C25 15 8 22 8 36Q8 51 32 55Q56 51 56 36C56 22 39 15 32 30Z" />
+					<g fill="#f0ba60" stroke="#885b42">
+						<circle cx="21" cy="36" r="8" />
+						<circle cx="43" cy="36" r="8" />
+					</g>
+				</>
+			);
+		case "axolotl":
+			return (
+				<>
+					<path
+						fill="#ee819a"
+						stroke="#ba5979"
+						d="M16 47Q1 50 3 43L10 39Q-3 33 3 28L12 31Q1 13 10 12L20 25H44L54 12Q63 13 52 31L61 28Q67 33 54 39L61 43Q63 50 48 47Z"
+					/>
+					<path fill="#ffd1dc" stroke="#bf718b" d="M10 40C10 27 18 18 32 18S54 27 54 40Q54 56 32 56T10 40Z" />
+					<path fill="none" stroke="#ffeff3" strokeWidth="3" d="M21 26Q24 23 28 23" />
+				</>
+			);
 		default:
 			return (
 				<>
@@ -64,9 +128,22 @@ function Silhouette({ kind }: { kind: string }) {
 	}
 }
 
-export function Avatar({ kind, size = 32 }: { kind: string; size?: number }) {
+export function Avatar({
+	kind,
+	size = 32,
+	svgRef,
+	motion,
+	animate = false,
+}: {
+	kind: string;
+	size?: number;
+	motion?: Motion;
+	animate?: boolean;
+	svgRef?: Ref<SVGSVGElement>;
+}) {
 	return (
 		<svg
+			ref={svgRef}
 			width={size}
 			height={size}
 			viewBox="0 0 64 64"
@@ -78,18 +155,36 @@ export function Avatar({ kind, size = 32 }: { kind: string; size?: number }) {
 		>
 			<Silhouette kind={kind} />
 			<g transform={kind === "bunny" ? "translate(0 3)" : undefined}>
-				<ellipse cx="21" cy="36" rx="2.6" ry="3.3" />
-				<ellipse cx="43" cy="36" rx="2.6" ry="3.3" />
+				{motion === "sleep" ? (
+					<path
+						fill="none"
+						stroke={kind === "panda" ? "#fffaf0" : "#493e46"}
+						strokeWidth="3"
+						d="M17 36q4 4 8 0M39 36q4 4 8 0"
+					/>
+				) : (
+					<g fill={kind === "panda" ? "#fffaf0" : undefined}>
+						<ellipse data-eye="" cx="21" cy="36" rx="2.6" ry="3.3" />
+						<ellipse data-eye="" cx="43" cy="36" rx="2.6" ry="3.3" />
+					</g>
+				)}
 				<ellipse fill="#f09491" cx="15" cy="42" rx="4.4" ry="2.8" />
 				<ellipse fill="#f09491" cx="49" cy="42" rx="4.4" ry="2.8" />
-				{kind === "bear" || kind === "fox" ? (
-					<path d="M28 40C28 37 36 37 36 40Q32 47 28 40" />
+				{kind === "penguin" ? (
+					<path data-mouth="" fill="#ffc262" stroke="#cd843f" d="M25 41Q32 35 39 41Q32 49 25 41Z" />
+				) : kind === "owl" ? (
+					<path data-mouth="" fill="#955431" d="M28 40Q32 37 36 40L32 47Z" />
+				) : kind === "puppy" ? (
+					<path data-mouth="" d="M27 39Q32 36 37 39Q37 43 32 45Q27 43 27 39" />
+				) : kind === "bear" || kind === "fox" || kind === "panda" ? (
+					<path data-mouth="" d="M28 40C28 37 36 37 36 40Q32 47 28 40" />
 				) : kind === "cat" || kind === "bunny" ? (
-					<path fill="none" stroke="#43383b" d="M27 42Q30 46 32 41Q34 46 37 42" />
+					<path data-mouth="" fill="none" stroke="#43383b" d="M27 42Q30 46 32 41Q34 46 37 42" />
 				) : (
-					<path fill="none" stroke="#43383b" strokeWidth="2.5" d="M28 41Q32 46 36 41" />
+					<path data-mouth="" fill="none" stroke="#43383b" strokeWidth="2.5" d="M28 41Q32 46 36 41" />
 				)}
 			</g>
+			{motion && <Prop motion={motion} animate={animate} />}
 		</svg>
 	);
 }

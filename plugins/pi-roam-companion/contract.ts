@@ -2,7 +2,18 @@ import { anyOf, marked, oneOf, type WorkspaceId } from "@earendil-works/pi-roam/
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { companionPlugin } from "./plugin.ts";
 
-export const avatars = ["sprout", "fox", "cat", "bunny", "bear"] as const;
+export const avatars = [
+	"sprout",
+	"fox",
+	"cat",
+	"bunny",
+	"bear",
+	"puppy",
+	"panda",
+	"penguin",
+	"owl",
+	"axolotl",
+] as const;
 export const Avatar = companionPlugin.mark("avatar", oneOf("", ...avatars), "");
 export const ChosenSessions = companionPlugin.selection("chosen-sessions", {
 	kinds: [SessionWorkspace],

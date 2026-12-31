@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "geminixiang.reuse",
+	"version": "0.1.0",
+	"title": "Subagent Reuse",
+	"description": "Find experienced subagents in the current session before starting another one.",
+	"icon": "search",
+	"requires": ["pi.harness", "pi.sessions", "pi.subagents"]
+}

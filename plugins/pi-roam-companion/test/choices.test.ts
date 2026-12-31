@@ -24,3 +24,9 @@ it("rejects arbitrary values at both the picker and mark boundary", () => {
 	assert.throws(() => avatarChange(PI_WORKSPACE, "wolf"));
 	for (const value of ["wolf", null, { avatar: "cat" }, false]) assert.ok(checkValue(Avatar.schema, value));
 });
+
+it("keeps the first row stable and adds five different companions", () => {
+	assert.deepEqual(avatars.slice(0, 5), ["sprout", "fox", "cat", "bunny", "bear"]);
+	assert.deepEqual(avatars.slice(5), ["puppy", "panda", "penguin", "owl", "axolotl"]);
+	assert.equal(new Set(avatars).size, avatars.length);
+});

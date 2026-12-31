@@ -6,6 +6,8 @@
 [data-coding-rail] :has(> .portrait):has(> [data-coding-fold]) {
 	grid-template-columns: auto auto minmax(0, 1fr) fit-content(40%);
 }
+.top,
+.greet,
 .portrait,
 .options button {
 	display: grid;
@@ -30,12 +32,6 @@
 .options button[aria-pressed="true"] {
 	background: var(--mochi-wash, var(--semantic-color-background-fill-secondary));
 }
-.status {
-	display: block;
-	font-size: 12px;
-	line-height: 1.45;
-	color: var(--semantic-color-text-secondary);
-}
 .panel {
 	display: flex;
 	flex-direction: column;
@@ -45,8 +41,20 @@
 	padding: 0 4px 8px;
 	overflow-wrap: anywhere;
 }
+.identity {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	gap: 12px;
+	max-width: 100%;
+}
+.identity svg {
+	width: 48px;
+	height: 48px;
+	flex: none;
+}
 .panel strong {
-	font-size: 18px;
+	font-size: 16px;
 	max-width: 100%;
 }
 .options {
@@ -54,7 +62,7 @@
 	grid-template-columns: repeat(5, minmax(0, 1fr));
 	width: min(100%, 320px);
 	gap: 4px;
-	margin-block: 10px;
+	margin-block: 2px;
 }
 .options button {
 	height: 54px;
@@ -73,8 +81,116 @@
 .actions {
 	display: flex;
 	align-items: center;
-	justify-content: center;
+	justify-content: space-between;
+	width: min(100%, 320px);
 	flex-wrap: wrap;
-	gap: 12px;
-	margin-top: 10px;
+	gap: 6px;
+}
+
+.greet svg,
+.portrait svg {
+	overflow: visible;
+}
+.motion {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	min-height: 44px;
+	cursor: pointer;
+}
+.motion input {
+	accent-color: var(--mochi-accent, currentColor);
+}
+[data-transcript]:has(> .top) {
+	position: relative;
+}
+.top {
+	position: absolute;
+	inset-block-start: 5px;
+	inset-inline: 0;
+	margin-inline: auto;
+	inline-size: 44px;
+	block-size: 44px;
+	z-index: 2;
+	border-radius: 50%;
+	filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.16));
+}
+.top svg {
+	width: 100%;
+	height: 100%;
+	overflow: visible;
+	pointer-events: none;
+}
+@media (max-width: 640px) {
+	.top {
+		inline-size: 46px;
+		block-size: 46px;
+	}
+}
+[data-transcript]:has(> .top) [data-transcript-scroller] > [data-selectable] {
+	padding-block-start: max(56px, var(--semantic-dimension-space-padding-xxx-large, 0px));
+}
+[data-transcript]:has(> .top)::before {
+	content: "";
+	position: absolute;
+	inset: 0 0 auto;
+	height: 54px;
+	background: linear-gradient(var(--semantic-color-background-canvas) 0%, transparent);
+	pointer-events: none;
+	z-index: 1;
+}
+
+[data-coding-strip] > .top {
+	inset-block-start: auto;
+	max-block-size: 100%;
+	grid-template-rows: minmax(0, 1fr);
+	align-self: center;
+}
+[data-coding-strip-form]:has(> [data-coding-strip-body="transcript"][hidden]) > [data-coding-strip] > .top {
+	display: none;
+}
+[data-coding-strip]:has([data-coding-strip-views] > *) > .top {
+	position: relative;
+	flex: none;
+	margin-inline: 0;
+}
+
+.pins {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 4px;
+	max-block-size: 45dvh;
+	overflow-y: auto;
+	scrollbar-width: none;
+	padding-block: 4px;
+	scroll-padding-block: 4px;
+}
+.pin {
+	display: grid;
+	place-items: center;
+	flex: none;
+	inline-size: 40px;
+	block-size: 40px;
+	border-radius: 14px;
+	position: relative;
+	color: inherit;
+	touch-action: manipulation;
+}
+.pin svg {
+	pointer-events: none;
+	overflow: visible;
+}
+.pin[aria-current="page"] {
+	background: var(--mochi-wash, var(--semantic-color-background-fill-secondary));
+}
+.pin:focus-visible {
+	outline: 2px solid var(--mochi-accent, currentColor);
+	outline-offset: -2px;
+}
+@media (hover: hover) {
+	.pin:hover {
+		background: var(--semantic-color-background-fill-ghost-neutral-hover);
+	}
 }
