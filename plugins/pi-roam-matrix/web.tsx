@@ -1,3 +1,6 @@
+import { CodingRailSections } from "@earendil-works/pi-roam/v1/web/coding";
+import { matrix } from "./plugin.ts";
+import { MatrixButton } from "./sidebar.tsx";
 import { AccountKind } from "./account.ts";
 import { AccountSettings } from "./account-view.tsx";
 import { thingPage } from "@earendil-works/pi-roam/v1/web";
@@ -6,6 +9,9 @@ import { CheckRow, ForumIcon } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { kind, names, messages } from "./contract.ts";
 export default defineFacet((_host, self) => {
+	self.contribute(CodingRailSections, [
+		{ slot: "header", part: matrix.id("sidebar"), order: 4, component: MatrixButton },
+	]);
 	thingPage(self, AccountKind, {
 		title: messages.message("accountTitle"),
 		icon: ForumIcon,

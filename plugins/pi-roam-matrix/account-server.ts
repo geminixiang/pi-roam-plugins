@@ -8,6 +8,7 @@ import { admitOwner, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Account, AccountKind, type Reply } from "./account.ts";
 import { client } from "./client.ts";
 import { localReader } from "./local.ts";
+class RateLimited extends Error {}
 const origin = "https://127.0.0.1:18008";
 const empty = (status: string): Reply => ({ status, user: "", rooms: [], lines: [] });
 const cert = () => readFile(join(homedir(), ".local/share/pi-matrix/local.crt"), "utf8");
@@ -30,7 +31,7 @@ function post(ca: string, path: "login" | "logout", body: object, token?: string
 				});
 				res.on("end", () => {
 					if (res.statusCode !== 200) {
-						reject(Error("Matrix refused"));
+						reject(res.statusCode === 429 ? new RateLimited() : Error("Matrix refused"));
 						return;
 					}
 					try {
@@ -101,7 +102,8 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				busy = true;
 				try {
 					return await fn();
-				} catch {
+				} catch (error) {
+					if (error instanceof RateLimited) return empty("Matrix 暫時限制登入次數，請稍後再試，不需重設密碼");
 					return empty("連線失敗，請確認本機服務及帳號密碼後重試");
 				} finally {
 					busy = false;

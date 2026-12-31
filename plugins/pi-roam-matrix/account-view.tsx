@@ -13,6 +13,9 @@ const read = [] as const;
 export function AccountSettings({ readOnly }: ThingSettingsProps<typeof AccountKind>) {
 	const me = useMe();
 	if (readOnly || me?.kind !== "person" || !me.owner) return <Text>僅限 Pi 擁有者</Text>;
+	return <AccountPanel />;
+}
+export function AccountPanel() {
 	if (!window.isSecureContext) return <Text>請透過 HTTPS 開啟 Roam 再登入。</Text>;
 	return <Connect />;
 }

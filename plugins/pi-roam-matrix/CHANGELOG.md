@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.2.2]
+
+Open Matrix from the sidebar without leaving the current conversation. The owner can also use Global settings.
+
 ## [0.2.1]
 
 Register reader tools in their Pi agent namespace.
