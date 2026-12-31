@@ -114,11 +114,6 @@
 	outline: var(--semantic-dimension-border-width-focus-halo) solid var(--semantic-color-focus-ring);
 }
 
-.count {
-	color: var(--semantic-color-text-positive);
-	font-variant-numeric: tabular-nums;
-}
-
 @media (pointer: coarse) {
 	.pill {
 		block-size: 2.75rem;

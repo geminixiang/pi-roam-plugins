@@ -3,7 +3,8 @@ import { connectorsPlugin } from "../plugin.ts";
 
 export const messages = connectorsPlugin.messages({
 	en: {
-		title: "Connectors",
+		loading: "Loading connectors…",
+		unavailable: "Connectors are unavailable.",
 		open: "Connectors",
 		intro: "Official MCP servers of each service. Your Pi's own models can use what you connect, in every session.",
 		search: "Search connectors",
@@ -19,7 +20,7 @@ export const messages = connectorsPlugin.messages({
 		otherHint: "Not listed? Add any MCP server by its address or command.",
 		cantAdd: "Only people who can add things to this Pi can connect services.",
 		connected: (tools: number) => `Connected, ${tools === 1 ? "1 tool" : `${formatNumber(tools)} tools`}`,
-		openWith: (count: number) => (count === 0 ? "Connectors" : `Connectors, ${formatNumber(count)} connected`),
+		title: (count: number) => (count === 0 ? "Connectors" : `Connectors, ${formatNumber(count)} connected`),
 		notion: "Search and write pages and databases.",
 		linear: "Find, create and update issues and projects.",
 		sentry: "Look into errors and performance problems.",
@@ -38,7 +39,8 @@ export const messages = connectorsPlugin.messages({
 		huggingface: "Search models, datasets and papers.",
 	},
 	"zh-Hant": {
-		title: "連接器",
+		loading: "正在載入連接器…",
+		unavailable: "無法使用連接器。",
 		open: "連接器",
 		intro: "各服務官方提供的 MCP server。連接後，Pi 自己的模型在所有對話裡都能使用。",
 		search: "搜尋連接器",
@@ -54,7 +56,7 @@ export const messages = connectorsPlugin.messages({
 		otherHint: "清單裡沒有？可以用網址或指令加入任何 MCP server。",
 		cantAdd: "只有能在這個 Pi 新增項目的人才能連接服務。",
 		connected: (tools: number) => `已連接，${formatNumber(tools)} 個工具`,
-		openWith: (count: number) => (count === 0 ? "連接器" : `連接器，已連接 ${formatNumber(count)} 個`),
+		title: (count: number) => (count === 0 ? "連接器" : `連接器，已連接 ${formatNumber(count)} 個`),
 		notion: "搜尋、撰寫頁面和資料庫。",
 		linear: "查詢、建立和更新議題與專案。",
 		sentry: "調查錯誤和效能問題。",

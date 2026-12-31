@@ -49,6 +49,11 @@ export default defineFacet((host) => {
 	serveBriefStore(host);
 	serveBriefer(host);
 	thingServer(host, InboxKind, {
+		accepts: {
+			1: {},
+			2: { state: { briefs: (items) => items } },
+			3: { state: { briefs: (items) => items } },
+		},
 		implement: ({ self }) => {
 			const collector = self.get(Collector, {});
 			const store = self.get(EventStore, {});

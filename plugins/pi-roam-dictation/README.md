@@ -6,7 +6,7 @@ A microphone in [Pi Roam](https://pi.dev/roam)'s message box. Press it and speak
 
 1. On the machine that runs Pi: `brew install whisper-cpp`.
 2. Press the microphone and choose **Download it**. The model [Breeze ASR 25](https://huggingface.co/MediaTek-Research/Breeze-ASR-25) takes 1.1 GB, once.
-3. Add names and English words you often say. Right-click or hold the microphone to open the list again.
+3. Add names and English words you often say. Right-click or hold the microphone to open the list again. The browser loads your words only when you open this panel. Recognition still uses them with the panel closed.
 
 ## Good to know
 

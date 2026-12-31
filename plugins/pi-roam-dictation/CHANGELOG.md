@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.5]
+
+- Load your vocabulary when you open dictation settings instead of sending it with every chat connection.
+
 ## [0.1.4]
 
 - Stop loading speech servers promptly and isolate process and download lifetimes.

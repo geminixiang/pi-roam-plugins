@@ -1,4 +1,16 @@
-import { admin, arr, int, method, nul, obj, oneOf, type Static, str, union } from "@earendil-works/pi-roam/v1";
+import {
+	admin,
+	arr,
+	int,
+	method,
+	nul,
+	obj,
+	oneOf,
+	type Static,
+	str,
+	union,
+	whileFollowed,
+} from "@earendil-works/pi-roam/v1";
 import { Attention } from "./brief/attention.ts";
 import { Turn } from "./brief/brief.ts";
 import { messages } from "./i18n/messages.ts";
@@ -56,8 +68,10 @@ export const InboxKindV2 = InboxKindV1.evolve((edit) =>
 
 export const Digest = obj({ brief: Brief, attention: Attention });
 export type Digest = Static<typeof Digest>;
-export const InboxKind = InboxKindV2.evolve((edit) =>
+export const InboxKindV3 = InboxKindV2.evolve((edit) =>
 	edit
 		.addState("digest", arr(Digest))
 		.changeTick("read", { gives: ["items", "link", "briefs", "waiting", "reader", "digest"] }),
 );
+
+export const InboxKind = InboxKindV3.evolve((edit) => edit.state("briefs", whileFollowed(arr(Brief))));

@@ -15,24 +15,26 @@ import { SERVICES } from "../catalog/services.ts";
 import { messages } from "../i18n/messages.ts";
 import { OwnServerCard, ServiceCard } from "./connector-card.tsx";
 import styles from "./connectors.module.css";
-import type { Connections } from "./use-connections.ts";
+import { useConnections } from "./use-connections.ts";
 
-export function ConnectorsSheet({
-	connections,
-	onClose,
-}: {
-	readonly connections: Connections;
-	readonly onClose: () => void;
-}) {
+export function ConnectorsSheet({ onClose }: { readonly onClose: () => void }) {
+	const connections = useConnections();
 	const { t } = useMessages(messages);
 	const [query, setQuery] = useState("");
 	const [addingOther, setAddingOther] = useState(false);
-	const { pi, mayAdd, of, own } = connections;
+	if (typeof connections === "string") {
+		return (
+			<SheetFrame onClose={onClose} title={t("open")}>
+				<RowNote>{t(connections)}</RowNote>
+			</SheetFrame>
+		);
+	}
+	const { pi, mayAdd, of, own, connected } = connections;
 	const words = query.trim().toLowerCase();
 	const found = SERVICES.filter(({ id, name }) => `${name} ${t(id)}`.toLowerCase().includes(words));
 	const ownFound = own.filter(({ name }) => name.toLowerCase().includes(words));
 	return (
-		<SheetFrame onClose={onClose} title={t("title")}>
+		<SheetFrame onClose={onClose} title={t("title", connected)}>
 			<div className={styles.sheet} data-connectors="">
 				<RowNote>{mayAdd ? t("intro") : t("cantAdd")}</RowNote>
 				<SearchField autoFocus={false} onChange={setQuery} placeholder={t("search")} value={query} />

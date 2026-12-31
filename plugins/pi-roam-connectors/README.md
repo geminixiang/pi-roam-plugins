@@ -5,13 +5,14 @@ Connect Notion, Linear, Sentry and other services to [Pi Roam](https://pi.dev/ro
 ## Use
 
 1. Install [pi-roam-plugins](../../README.md#install). Needs Pi Roam 1.10 or newer.
-2. Start a new chat and press **Connectors** under the message field.
+2. Press **Connectors** under the message field in a new chat or in the sidebar.
 3. Press **Connect** on a service, then **Sign in** and finish in the browser.
 
 Pi's own models can then use the service in every session.
 
 ## Good to know
 
+- Servers load when you open Connectors. The title shows how many are connected, including servers you added yourself, even while you search.
 - Only servers run by the service itself are listed. Add any other with **Another MCP server** at the end of the list.
 - Pi Roam keeps the sign-in. This plugin never sees it.
 - Servers you added yourself stand at the top, with their status and **Sign in**.

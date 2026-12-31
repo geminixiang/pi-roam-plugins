@@ -88,6 +88,7 @@ export default defineFacet((host) => {
 	});
 	thingServer(host, DictationKind, {
 		values: [Vocabulary],
+		accepts: { 1: { state: { vocabulary: (words) => words } } },
 		implement: ({ thing, self }) => {
 			const engine = self.get(Engine, {});
 			const vocabulary = Vocabulary.at(self, thing);

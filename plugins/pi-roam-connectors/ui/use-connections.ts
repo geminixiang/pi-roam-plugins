@@ -15,9 +15,9 @@ export type Connection = {
 export type Connections = {
 	readonly pi: WorkspaceId;
 	readonly mayAdd: boolean;
+	readonly connected: number;
 	readonly of: (service: Service) => Connection | undefined;
 	readonly own: readonly Connection[];
-	readonly connected: number;
 };
 
 const LISTED = new Set(SERVICES.map(({ url }) => addressOf(url)));
@@ -27,37 +27,35 @@ export function httpAddressOf({ server }: Connection): string | undefined {
 	return transport?.kind === "http" && URL.canParse(transport.url) ? addressOf(transport.url) : undefined;
 }
 
-export function useConnections(): Connections | undefined {
+export function useConnections(): Connections | "loading" | "unavailable" {
 	const place = useWorkspace(PI_WORKSPACE, INFO);
 	const held = place.kind === "ready" ? place.held : undefined;
 	const pi = held?.data.info.workspace;
-	const makes = useWatch(held?.can.present?.makes);
-	return useServers(pi, makes !== undefined && mayMake(makes, McpServerKind));
-}
-
-function useServers(pi: WorkspaceId | undefined, mayAdd: boolean): Connections | undefined {
 	const list = useThings(pi ?? PI_WORKSPACE, { kind: McpServerKind });
 	const rows = list.kind === "ready" && pi !== undefined ? list.rows : undefined;
 	const params = useMemo(
 		() => (pi === undefined ? [] : (rows ?? []).map(({ thing }) => ({ workspace: pi, thing }))),
 		[pi, rows],
 	);
+	const pending = place.kind === "loading" || list.kind === "loading";
+	const makes = useWatch(held?.can.present?.makes);
+	const mayAdd = makes !== undefined && mayMake(makes, McpServerKind);
 	const holds = useHeldEach(McpServerKind.contract, params, SERVER);
 	return useMemo(() => {
-		if (pi === undefined || rows === undefined) return undefined;
+		if (pi === undefined || rows === undefined) return pending ? "loading" : "unavailable";
 		const servers = new Map<string, Connection>();
 		const own: Connection[] = [];
+		let connected = 0;
 		for (const [at, hold] of holds.entries()) {
 			const row = rows[at];
 			if (hold.kind !== "ready" || row === undefined) continue;
+			if (hold.held.data.status.kind === "connected") connected++;
 			const connection = { thing: row.thing, name: row.name, server: hold.held };
 			const address = httpAddressOf(connection);
 			if (address !== undefined && LISTED.has(address) && !servers.has(address)) servers.set(address, connection);
 			else own.push(connection);
 		}
 		const of = (service: Service) => servers.get(addressOf(service.url));
-		const all = [...servers.values(), ...own];
-		const connected = all.filter(({ server }) => server.data.status.kind === "connected").length;
 		return { pi, mayAdd: mayAdd && !holds.some((hold) => hold.kind === "loading"), of, own, connected };
-	}, [holds, mayAdd, pi, rows]);
+	}, [holds, mayAdd, pending, pi, rows]);
 }

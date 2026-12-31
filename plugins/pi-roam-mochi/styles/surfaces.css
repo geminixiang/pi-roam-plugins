@@ -215,7 +215,7 @@
 @media (pointer: coarse) and (not (any-pointer: fine)) {
 	:root:root
 		[data-composer][data-keyboard-up]:has([data-composer-field]:focus-within)
-		[data-composer-footer]:not(:has(> [class*="_composer_entry"]:not(:empty))) {
+		[data-composer-footer]:not(:has(> [class*="_composer_entry"] > :not([hidden]))) {
 		display: none;
 	}
 	:root:root [data-composer-footer] {

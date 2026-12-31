@@ -15,34 +15,10 @@ export function Preview() {
 }
 function Links() {
 	const sheet = useSheet();
-	const held = useHeld(GitHubPreview, {}, none);
-	const access = held.kind === "ready" ? held.held.plain : undefined;
-	const action = useAction(access);
-	const [reading, setReading] = useState<{
-		link: string;
-		thread?: Discussion;
-		fetchedAt?: number;
-		failed?: boolean;
-	}>();
-	function load(link: string, refresh = false) {
-		const request = refresh && reading ? { ...reading, failed: false } : { link };
-		setReading(request);
-		if (!access) return;
-		void action
-			.overlap((ctx) => access.readWithPeople({ url: previewURL(link) ?? "", refresh }, ctx))
-			.then((result) => {
-				setReading((current) =>
-					current !== request
-						? current
-						: result.kind === "done"
-							? { link, ...result.value }
-							: { ...request, failed: true },
-				);
-			});
-	}
-	const present = useEffectEvent((link: string) => {
-		load(link);
-		sheet.open(sheetName, { ended: () => setReading(undefined) });
+	const [link, setLink] = useState<string>();
+	const present = useEffectEvent((url: string) => {
+		setLink(url);
+		sheet.open(sheetName, { ended: () => setLink(undefined) });
 	});
 	useEffect(() => {
 		const follow = (e: MouseEvent) => {
@@ -63,18 +39,37 @@ function Links() {
 		document.addEventListener("click", follow, true);
 		return () => document.removeEventListener("click", follow, true);
 	}, []);
-	if (!sheet.isOpen(sheetName) || !reading) return null;
-	const { link, thread, failed } = reading;
+	if (!sheet.isOpen(sheetName) || !link) return null;
+	return <PreviewSheet key={link} link={link} onClose={() => sheet.close()} />;
+}
+function PreviewSheet({ link, onClose }: { link: string; onClose: () => void }) {
+	const held = useHeld(GitHubPreview, {}, none);
+	const access = held.kind === "ready" ? held.held.plain : undefined;
+	const action = useAction(access);
+	const [reading, setReading] = useState<{ thread: Discussion; fetchedAt: number }>();
+	async function load(refresh: boolean) {
+		if (!access) return;
+		const result = await action.run((ctx) => access.readWithPeople({ url: previewURL(link) ?? "", refresh }, ctx));
+		if (result.kind === "done") setReading(result.value);
+	}
+	const started = useRef(false);
+	const start = useEffectEvent(() => void load(false));
+	useEffect(() => {
+		if (!access || started.current) return;
+		started.current = true;
+		start();
+	}, [access]);
+	const thread = reading?.thread;
 	const path = threadPath(thread?.url ?? link);
 	return (
-		<SheetFrame title={path?.repo.slice(6) ?? "GitHub"} onClose={() => sheet.close()}>
+		<SheetFrame title={path?.repo.slice(6) ?? "GitHub"} onClose={onClose}>
 			<Reader
 				link={link}
 				thread={thread}
-				fetchedAt={reading.fetchedAt}
-				failed={!!failed || !access}
-				pending={action.pending}
-				retry={() => load(link, true)}
+				fetchedAt={reading?.fetchedAt}
+				failed={action.error !== undefined || held.kind === "failed" || held.kind === "unavailable"}
+				pending={action.pending || held.kind === "loading"}
+				retry={() => void load(true)}
 			/>
 		</SheetFrame>
 	);

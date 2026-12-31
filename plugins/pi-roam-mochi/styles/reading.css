@@ -31,7 +31,4 @@
 	:is(time, [data-transcript-answer-foot], td) {
 		font-variant-numeric: tabular-nums;
 	}
-	[data-transcript-scroller]:has(~ [data-mochi-toc]) > [data-selectable] {
-		padding-inline-end: max(var(--transcript-column-padding), 2.25rem);
-	}
 }

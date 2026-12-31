@@ -8,7 +8,7 @@ As a Pi owner, click a github.com issue or pull request link in chat or Inbox. O
 
 Assignees and pending PR reviewers (people and teams) appear on the right, or above the description on narrow screens. Read the description and replies in chronological order. Jump to the latest comment from the header or follow a direct comment link to its highlighted entry.
 
-Only opening the sheet asks the server's signed-in `gh` for the description, comments, PR reviews and inline discussion. The panel doesn't require mgrd or a model, write to GitHub, add a chat message or persist the result. Successful quick views stay in server memory for up to five minutes (32 entries, keyed by owner and thread). The time beside **Refresh** is the fetch time. Refresh bypasses the cache. Images are links. It is a reading view, not a synchronized snapshot, diff viewer or CI check. The separate automatic briefing feature below has its own data policy.
+Chat and Inbox don’t subscribe to GitHub quick view until you open the sheet. On a cache miss it asks the server's signed-in `gh` for the description, comments, PR reviews and inline discussion. The panel doesn't require mgrd or a model, write to GitHub, add a chat message or persist the result. Successful quick views stay in server memory for up to five minutes (32 entries, keyed by owner and thread). The time beside **Refresh** is the fetch time. Refresh bypasses the cache. Images are links. It is a reading view, not a synchronized snapshot, diff viewer or CI check. The separate automatic briefing feature below has its own data policy.
 
 ## Needs mgrd
 
@@ -16,7 +16,7 @@ The plugin doesn't collect anything itself yet. It reads from [mgrd](https://git
 
 ## Read-only trial
 
-Choose a model at the top to start. Needs you opens first. Needs verification, Follow-up and No action now stay folded until you expand them or search. No action now does not mean verified completion. These are suggestions; there is no automatic investigation or external write. Select no model to pause future requests. Existing briefs and conversations remain.
+Opening Inbox loads one digest, without a duplicate list of briefs. The legacy list remains available to older clients. Choose a model at the top to start. Needs you opens first. Needs verification, Follow-up and No action now stay folded until you expand them or search. No action now does not mean verified completion. These are suggestions; there is no automatic investigation or external write. Select no model to pause future requests. Existing briefs and conversations remain.
 
 - The first read sends the thread to your chosen provider. Later notifications still trigger full GitHub reads. Unchanged data skips the model. New discussion is appended to that thread’s native conversation. Edits or deletions force a new full read. A changed model, account or prompt starts a separate context.
 - After a response reaches 16,000 reported tokens (input including cache, plus output), the next update starts a new conversation from structured notes. This is a rotation threshold, not a hard context limit. Summaries must have the requested shape. The previous snapshot stays on disk if validation fails. Commitments with quotes matched to the source are retained separately from the model’s working context. They are reminders, not proof. The reader does not independently verify delivery of each promise or schedule follow-ups yet.

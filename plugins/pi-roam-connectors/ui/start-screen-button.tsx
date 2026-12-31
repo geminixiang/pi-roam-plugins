@@ -10,21 +10,12 @@ export function StartScreenButton({ where }: ComposerButtonProps) {
 
 function ConnectorsPill() {
 	const { t } = useMessages(messages);
-	const connectors = useConnectorsSheet();
-	if (connectors === undefined) return null;
-	const { connected, open, sheet } = connectors;
+	const { open, sheet } = useConnectorsSheet();
 	return (
 		<>
-			<button
-				aria-label={t("openWith", connected)}
-				className={styles.pill}
-				data-connectors-open=""
-				onClick={open}
-				type="button"
-			>
+			<button className={styles.pill} data-connectors-open="" onClick={open} type="button">
 				<PlugConnectIcon />
 				{t("open")}
-				{connected === 0 ? null : <span className={styles.count}>{connected}</span>}
 			</button>
 			{sheet}
 		</>

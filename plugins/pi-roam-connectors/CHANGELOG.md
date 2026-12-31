@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.4]
+
+- Load MCP servers only when you open Connectors from the start page or sidebar. Show the live connected count in the panel title instead of on the start button.
+
 ## [0.1.3]
 
 - Keep the open list and search while new service details load.

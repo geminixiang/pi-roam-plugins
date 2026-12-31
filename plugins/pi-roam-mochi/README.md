@@ -1,6 +1,6 @@
 # Mochi
 
-A soft, round theme for [Pi Roam](https://pi.dev/roam), in light and dark.
+A soft, round theme for [Pi Roam](https://pi.dev/roam), in light and dark. Short desktop Chat labels stay centered in the tab.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/desktop-dark.png">
@@ -12,9 +12,13 @@ A soft, round theme for [Pi Roam](https://pi.dev/roam), in light and dark.
   <img src="docs/images/phone-sidebar.png" width="260" alt="The sidebar on a phone, dark">
 </p>
 
+## Phone sheets
+
+Below 48rem, standard Pi sheets with a header close button open at the bottom and take only the height their content needs. Long sheets can use the available height and scroll inside. This is a style change: Pi still owns dismissal, Back, focus and the keyboard. It does not replace desktop dialogs, whole pages, sidebar navigation or custom drawers.
+
 ## Reading long conversations
 
-Hover over the short marks at the right edge, tap them or use the keyboard to open the outline. Select one of your own messages to jump. Replies, headings, quoted text and other participants’ messages stay out of the outline. Escape or a click outside closes the list. The marks follow the current section. Each pane indexes only its loaded messages, not hidden history. Scrolling back to load earlier messages extends the outline. No model calls or separate copy of the transcript.
+The outline floats over the transcript without changing its width or wrapping. Hover over the short marks at the right edge, tap them or use the keyboard to open the outline. Select one of your own messages to jump. Replies, headings, quoted text and other participants’ messages stay out of the outline. Escape or a click outside closes the list. The marks follow the current section. Each pane indexes only its loaded messages, not hidden history. Scrolling back to load earlier messages extends the outline. No model calls or separate copy of the transcript.
 
 The reading styles use relative spacing and a Chinese reading measure without narrowing code blocks or tables. Inspired by [Cuvii’s typography notes](https://cuvii.dev/notes/zh/typography/).
 

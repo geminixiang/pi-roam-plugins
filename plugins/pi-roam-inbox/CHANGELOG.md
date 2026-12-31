@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.4]
+
+- Send the digest without a second copy of its briefs. Older clients can still read the legacy list.
+- Request GitHub preview access only when an owner opens the sheet, not on every page load.
+
 ## [0.6.3]
 
 - Keep successful GitHub previews for five minutes. Refresh still fetches immediately.

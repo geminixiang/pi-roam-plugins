@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.3.4]
+
+- Center the desktop Chat label when it is shorter than the tab minimum width.
+
+## [0.3.3]
+
+- Float the conversation outline over the right edge without reserving space in the reading column.
+
+## [0.3.2]
+
+- Size standard phone sheets to their contents at the bottom of the viewport. Long forms keep the native scrolling body.
+
 ## [0.3.1]
 
 - Keep the composer focus border inside the field, leave room for activity counts and tighten phone footer spacing.
