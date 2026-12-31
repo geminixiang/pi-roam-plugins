@@ -22,6 +22,12 @@ Plugins for [Pi Roam](https://pi.dev/roam).
   <img src="plugins/pi-roam-mochi/docs/images/desktop-light.png" alt="Pi Roam with the Mochi theme: a chat and a files pane as cards beside the sidebar">
 </picture>
 
+## Blender preview
+
+[Blender is available on its feature branch](https://github.com/geminixiang/pi-roam-plugins/tree/feat/blender-viewport/plugins/pi-roam-blender), separately from the bundle on main. Open a local scene from chat or Files, orbit the model and render a still.
+
+![Studio.blend open in Pi Roam beside the chat, showing an interactive 3D living room](docs/images/studio-desktop.webp)
+
 ## Install
 
 For the complete bundle, use Pi Roam 1.12 or newer. On the Plugins page, choose **Add plugin** and enter `git:github.com/geminixiang/pi-roam-plugins`, or run:
