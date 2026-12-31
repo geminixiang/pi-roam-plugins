@@ -59,3 +59,22 @@ test("room version 12 uses a serverless room ID", () => {
 	assert.deepEqual(client({ ...config, rooms: [id] }, "test", fake).rooms(), [id]);
 	assert.throws(() => client({ ...config, rooms: ["!short"] }, "test", fake));
 });
+test("verify refuses a different account before listing rooms", async () => {
+	let calls = 0;
+	const c = client(config, "test", async () => {
+		calls++;
+		return Response.json({ user_id: "@other:example.invalid" });
+	});
+	await assert.rejects(c.verify(), /account mismatch/);
+	assert.equal(calls, 1);
+});
+test("verify counts configured rooms without disclosing other rooms", async () => {
+	const c = client(config, "test", async (url) =>
+		Response.json(
+			url instanceof URL && url.pathname.endsWith("whoami")
+				? { user_id: config.user }
+				: { joined_rooms: [room, "!private:example.invalid"] },
+		),
+	);
+	assert.deepEqual(await c.verify(), { configured: 1, joined: 1 });
+});

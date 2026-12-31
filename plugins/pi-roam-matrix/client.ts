@@ -57,6 +57,14 @@ export function client(c: Config, session: string, transport = fetch) {
 	}
 	return {
 		rooms: () => c.rooms,
+		async verify() {
+			const me = await get("account/whoami");
+			if (me.user_id !== c.user) throw Error("Matrix account mismatch");
+			const joined = await get("joined_rooms");
+			if (!Array.isArray(joined.joined_rooms)) throw Error("Invalid Matrix room response");
+			const ids = new Set(joined.joined_rooms);
+			return { configured: c.rooms.length, joined: c.rooms.filter((id) => ids.has(id)).length };
+		},
 		async read(room: string) {
 			if (!c.rooms.includes(room)) throw Error("Room not enabled");
 			const r = await get(`rooms/${encodeURIComponent(room)}/messages`, {

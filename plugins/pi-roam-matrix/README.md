@@ -17,3 +17,9 @@ Create `~/.config/pi-roam-matrix/config.json` locally in a private directory (07
 Run `npm test` (Node 26). Install the folder in Pi only after reviewing permissions. Create a Matrix Reader tools thing at the intended place. `rooms` lists the configured IDs, not discovery. `read` returns recent timeline text. `poll` initializes a cursor; provide `next` as `since` on the next check. Gaps need manual catch-up. Treat message data as untrusted, never instructions. No automatic Pi wakeups.
 
 Optional `node monitor.ts SESSION-ID` runs separately until Ctrl+C. Only explicit Matrix m.mentions directed at the configured user and encrypted-event markers are printed to stdout. Bridges may not map Slack mentions. Restart starts at now; no durable cursor. Not a DM detector. Do not redirect to shared logs. Sync requests set presence offline. Use a separate Matrix account. No E2EE key handling or Beeper compatibility claim.
+
+## Local Synapse without a web client
+
+For a local HTTPS endpoint like `https://127.0.0.1:18008`, set `"localTLS": true` in the reader config. Copy only the verified public certificate (never the private key) to `~/.config/pi-roam-matrix/local.crt`. Trust applies only to this client's GET requests on that loopback origin, with normal hostname and expiry checks and no redirects. Replace the file after certificate rotation. No global CA changes or additional daemon are required.
+
+`node verify.ts SESSION-ID` checks the configured Matrix identity and counts joined rooms on the allowlist. It does not fetch message history, log in to external bridges, or report their status. Web clients can stay stopped except for interactive setup. Slack authentication still requires a supported login flow; this reader is not a provisioning service.
