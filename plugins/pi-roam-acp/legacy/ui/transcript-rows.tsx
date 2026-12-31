@@ -1,5 +1,5 @@
 import { Markdown } from "@earendil-works/elanor-markdown/react";
-import { Collapsible, CopyButton, IconButton, Message, Ticker, Tooltip } from "@earendil-works/elanor-react";
+import { Collapsible, CopyButton, Message, Ticker, Tooltip } from "@earendil-works/elanor-react";
 import {
 	AutoAwesomeIcon,
 	BuildIcon,
@@ -7,35 +7,26 @@ import {
 	EditIcon,
 	ErrorLine,
 	ExpandMoreIcon,
-	ReplyIcon,
 	SearchIcon,
 	TerminalIcon,
 	useMe,
 	useMessages,
 	useNarrowViewport,
 } from "@earendil-works/pi-roam/v1/web";
-import { AnswerFoot, type AnswerFootProps, SenderLine, WorkingMark } from "@earendil-works/pi-roam/v1/web/transcript";
-import { memo, type ReactElement, type SyntheticEvent, useEffect, useState } from "react";
+import { AnswerFoot, type AnswerFootProps, SenderLine } from "@earendil-works/pi-roam/v1/web/transcript";
+import { memo, useState, type ReactElement, type SyntheticEvent } from "react";
 import type { Item, ToolKind } from "../../contract.ts";
 import { messages } from "../../i18n/messages.ts";
 import { Change } from "../../ui/file-change.tsx";
 import styles from "./session-view.module.css";
 import { callsOf } from "./transcript-groups.ts";
 
-export type QuoteAnswer = (key: string, markdown: string) => void;
-
-export const ItemRow = memo(function ItemRow({
-	item,
-	quote,
-}: {
-	readonly item: Item;
-	readonly quote: QuoteAnswer | undefined;
-}) {
+export const ItemRow = memo(function ItemRow({ item }: { readonly item: Item }) {
 	switch (item.kind) {
 		case "user":
 			return <Said item={item} />;
 		case "agent":
-			return <Answer item={item} quote={quote} />;
+			return <Answer item={item} />;
 		case "error":
 			return <ErrorLine text={item.text} />;
 		default:
@@ -87,11 +78,10 @@ function Said({ item }: { readonly item: Item }) {
 	);
 }
 
-function Answer({ item, quote }: { readonly item: Item; readonly quote: QuoteAnswer | undefined }) {
+function Answer({ item }: { readonly item: Item }) {
 	const { t } = useMessages(messages);
 	const time = useTime(item.at);
 	const key = `geminixiang.acp/${item.seq}`;
-	const doQuote = quote === undefined ? null : () => quote(key, item.text);
 	return (
 		<article className={styles.answer} data-acp-row="agent">
 			<Markdown text={item.text} />
@@ -111,22 +101,8 @@ function Answer({ item, quote }: { readonly item: Item; readonly quote: QuoteAns
 							/>
 						</Tip>
 					}
-					quote={doQuote}
-					quoteButton={
-						doQuote === null ? null : (
-							<Tip label={t("quote")}>
-								<IconButton
-									aria-label={t("quote")}
-									data-acp-quote=""
-									onClick={doQuote}
-									onMouseDown={keepFocus}
-									onPointerDown={keepFocus}
-								>
-									<ReplyIcon />
-								</IconButton>
-							</Tip>
-						)
-					}
+					quote={null}
+					quoteButton={null}
 					time={time}
 					timeNode={
 						<time className={styles.answerTime} dateTime={time.dateTime}>
@@ -173,78 +149,34 @@ const TOOL_ICONS = {
 	other: BuildIcon,
 } satisfies Record<ToolKind, unknown>;
 
-export const RunRow = memo(function RunRow({
-	steps,
-	going,
-	waiting,
-}: {
-	readonly steps: readonly Item[];
-	readonly going: boolean;
-	readonly waiting: string;
-}) {
+export const RunRow = memo(function RunRow({ steps }: { readonly steps: readonly Item[] }) {
 	const { t } = useMessages(messages);
-	const [watched, setWatched] = useState(going);
-	if (going && !watched) setWatched(true);
 	const failed = steps.filter(({ status }) => status === "failed").length;
 	const calls = callsOf(steps);
-	const thought = going ? steps.findLast(({ kind }) => kind === "thought") : undefined;
-	const line = (
-		<>
-			{going ? (
-				<span className={styles.working}>
-					<WorkingMark working />
-				</span>
-			) : null}
-			<Ticker.Viewport>
-				{steps.map((step) => (
-					<Ticker.Item
-						key={step.seq}
-						semantic={step.status === "failed" ? "negative" : "neutral"}
-						value={String(step.seq)}
-					>
-						<StepWords step={step} />
-					</Ticker.Item>
-				))}
-				{going && steps.length === 0 ? (
-					<Ticker.Item key="waiting" value="waiting">
-						<BuildIcon />
-						{waiting}
-					</Ticker.Item>
-				) : null}
-				{going ? null : (
-					<Ticker.Item key="done" value="done">
-						{calls.length === 0
-							? t("thought")
-							: t(
-									"joined",
-									calls.map(([tool, count], at) => t("did", tool, count, at === 0)),
-								)}
-						<span className={styles.extra}>{t("steps", steps.length)}</span>
-						{failed === 0 ? null : (
-							<span className={styles.extra} data-semantic="negative">
-								{t("failures", failed)}
-							</span>
-						)}
-					</Ticker.Item>
-				)}
-			</Ticker.Viewport>
-			<Ticker.End aria-hidden>
-				{going ? <Elapsed from={steps[0]?.at} /> : null}
-				{steps.length === 0 ? null : <ExpandMoreIcon className={styles.fold} />}
-			</Ticker.End>
-		</>
-	);
 	return (
 		<Collapsible.Root className={styles.run} data-acp-row="run">
-			<Ticker.Root active={going} live={watched}>
-				{steps.length === 0 ? (
-					<Ticker.Line className={styles.line}>{line}</Ticker.Line>
-				) : (
-					<Ticker.Line className={styles.line} render={(props) => <Collapsible.Trigger {...props} />}>
-						{line}
-					</Ticker.Line>
-				)}
-				{thought === undefined ? null : <Ticker.Detail>{thought.text.trim()}</Ticker.Detail>}
+			<Ticker.Root active={false} live={false}>
+				<Ticker.Line className={styles.line} render={(props) => <Collapsible.Trigger {...props} />}>
+					<Ticker.Viewport>
+						<Ticker.Item key="done" value="done">
+							{calls.length === 0
+								? t("thought")
+								: t(
+										"joined",
+										calls.map(([tool, count], at) => t("did", tool, count, at === 0)),
+									)}
+							<span className={styles.extra}>{t("steps", steps.length)}</span>
+							{failed === 0 ? null : (
+								<span className={styles.extra} data-semantic="negative">
+									{t("failures", failed)}
+								</span>
+							)}
+						</Ticker.Item>
+					</Ticker.Viewport>
+					<Ticker.End aria-hidden>
+						<ExpandMoreIcon className={styles.fold} />
+					</Ticker.End>
+				</Ticker.Line>
 			</Ticker.Root>
 			<Collapsible.Panel>
 				<ol className={styles.steps}>
@@ -278,15 +210,4 @@ function StepWords({ step }: { readonly step: Item }) {
 			<span>{step.kind === "tool" ? step.title : step.status === "running" ? t("thinking") : t("thought")}</span>
 		</>
 	);
-}
-
-function Elapsed({ from }: { readonly from: number | undefined }) {
-	const { t } = useMessages(messages);
-	const [came] = useState(() => Date.now());
-	const [now, setNow] = useState(came);
-	useEffect(() => {
-		const timer = setInterval(() => setNow(Date.now()), 1000);
-		return () => clearInterval(timer);
-	}, []);
-	return <span>{t("elapsed", Math.max(0, Math.floor((now - (from ?? came)) / 1000)))}</span>;
 }

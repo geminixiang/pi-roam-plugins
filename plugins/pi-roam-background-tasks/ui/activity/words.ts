@@ -1,6 +1,7 @@
 export const activityWords = {
 	en: {
 		activitytitle: "Background tasks",
+		activityacp: "ACP · Included in Subagents",
 		activityrunning: "Running",
 		activityasking: "Approval needed",
 		activitysearch: "Filter by name",
@@ -24,6 +25,7 @@ export const activityWords = {
 	},
 	"zh-Hant": {
 		activitytitle: "背景任務",
+		activityacp: "ACP · 已計入子 Agent",
 		activityrunning: "執行中",
 		activityasking: "等待授權",
 		activitysearch: "依名稱篩選",

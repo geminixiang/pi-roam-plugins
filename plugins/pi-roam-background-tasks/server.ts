@@ -53,7 +53,8 @@ import {
 	TaskPanel,
 } from "./contract.ts";
 import { keptTerminals, checkWork } from "./machine.ts";
-import { TaskLog, tail } from "./output.ts";
+import { completion } from "./completion.ts";
+import { changedLog, TaskLog, tail } from "./output.ts";
 import { background } from "./plugin.ts";
 
 const switches = background.thingValue(BackgroundTools, "switches", switchesValue(backgroundSwitches));
@@ -145,12 +146,19 @@ export default defineFacet((host) => {
 			return {
 				tasks: self.derive([view], ([data]) => data.tasks),
 				archived: self.derive([view], ([data]) => data.archived),
+				readLog: async ({ id, known }, ctx) => {
+					const { output } = await engine.panelRead(
+						{ session, args: { id }, caller: callerOfPrincipal(principal) },
+						ctx,
+					);
+					return changedLog(output, known);
+				},
 				read: (args, ctx) => engine.panelRead({ session, args, caller: callerOfPrincipal(principal) }, ctx),
 				stop: (args, ctx) => engine.panelStop({ session, args, caller: callerOfPrincipal(principal) }, ctx),
 				archive: (args, ctx) => engine.archive({ ...args, session }, ctx),
 			};
 		},
-		{ admit: admitOwner },
+		{ admit: admitOwner, accepts: { 1: {} } },
 	);
 
 	contribute(host, background.id("watch-jobs"), (self) => {
@@ -270,10 +278,9 @@ export default defineFacet((host) => {
 					await control.send(
 						{
 							conversation,
-							requestId: `background:${id}:exit`,
+							...completion(details.task),
 							author: { kind: "plugin", plugin: background.name, name: "Background Tasks" },
 							whenBusy: "followUp",
-							text: `Background task ${id}: ${status}${code === null ? "" : `, exit ${code}`}. Read its output with the background read tool if needed. Report the result to the user.`,
 						},
 						root,
 					);

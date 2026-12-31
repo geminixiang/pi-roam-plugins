@@ -31,7 +31,7 @@ while :; do
 	while IFS= read -r line; do
 		case $line in
 			"listener "*) listener=\${line#listener }; continue ;;
-			"Changes made before"*) continue ;;
+			"Timed out waiting for events." | "Changes made before"*) continue ;;
 			"ended "*) ended=\${line#ended }; listener=; break ;;
 			*check_suite*) checked=1 ;;
 			"Listening for events."* | "{"*) checked= ;;

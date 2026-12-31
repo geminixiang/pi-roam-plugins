@@ -1,6 +1,7 @@
 import {
 	arr,
 	described,
+	evolve,
 	int,
 	method,
 	nul,
@@ -30,6 +31,12 @@ const options = {
 };
 export const StartArgs = obj({
 	...options,
+	label: opt(
+		described(
+			str({ min: 1, max: 200 }),
+			"Short task name for the person, in their language. Name the goal, not a command, ID or secret.",
+		),
+	),
 	command: opt(options.command),
 	pullRequest: opt(
 		described(
@@ -68,7 +75,7 @@ export const Background = background.remote("tasks", {
 	},
 });
 
-export const TaskPanel = background.remote("panel", {
+export const TaskPanelV1 = background.remote("panel", {
 	version: 1,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
@@ -80,3 +87,11 @@ export const TaskPanel = background.remote("panel", {
 		archive: method(obj({ ids: arr(str()), action: oneOf("archive", "restore") })),
 	},
 });
+
+export const TaskPanel = evolve(TaskPanelV1, (edit) =>
+	edit.addMethod(
+		"readLog",
+		obj({ id, known: opt(str({ max: 64 })) }),
+		union([nul(), obj({ version: str(), output: str() })]),
+	),
+);

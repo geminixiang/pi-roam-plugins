@@ -64,11 +64,12 @@ it("does not report checks that had finished before the watch began", () => {
 
 it("finds a change missed while disconnected when it listens again", () => {
 	const { status, stdout } = watch(
-		[[LISTENING], [LISTENING]],
+		[[LISTENING, "Timed out waiting for events."], [LISTENING]],
 		[`0|0|abc|${quiet}`, `0|0|abc|${quiet.replace("OPEN", "MERGED")}`],
 	);
 	assert.equal(status, 0);
 	assert.match(stdout, /now: MERGED/);
+	assert.doesNotMatch(stdout, /Timed out waiting/);
 });
 
 it("stops listening once it has an answer", () => {

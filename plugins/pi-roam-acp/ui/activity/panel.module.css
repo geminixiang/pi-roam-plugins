@@ -155,3 +155,19 @@ div:not([data-subagents-bar]):has(> .bar[data-activity-bar]) {
 .list:focus {
 	outline: none;
 }
+@container (max-width: 32rem) {
+	[data-subagents-bar]:has(> .bar) {
+		flex-wrap: wrap;
+	}
+	.bar[data-activity-bar] {
+		flex-shrink: 0;
+		max-inline-size: 100%;
+	}
+	[data-subagents-bar]:has(> .bar) [class*="chip-module_icon"]:not(:has([data-working])) {
+		display: none;
+	}
+	[data-subagents-bar]:has(> .bar) :is([data-subagents-summary], .chip) {
+		padding-inline: 5px;
+		gap: 2px;
+	}
+}

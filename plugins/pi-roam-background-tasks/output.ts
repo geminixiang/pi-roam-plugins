@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 const capacity = 64 * 1024;
 
 export class TaskLog {
@@ -27,4 +29,9 @@ export function tail(log: { skipped: number; output: string }, lines?: number) {
 	const omit = lines === undefined ? 0 : Math.max(0, rows.length - lines - Number(log.output.endsWith("\n")));
 	const missed = log.skipped + Buffer.byteLength(rows.slice(0, omit).join("\n")) + Number(omit > 0);
 	return (missed ? `[${missed} earlier bytes omitted]\n` : "") + rows.slice(omit).join("\n");
+}
+
+export function changedLog(output: string, known?: string) {
+	const version = createHash("sha256").update(output).digest("hex");
+	return version === known ? null : { version, output };
 }

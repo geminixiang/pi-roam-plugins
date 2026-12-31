@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
+import { AcpUsageV1 } from "../provider/usage.ts";
 import { AcpSessionV2 } from "../legacy/contract.ts";
 import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
 import { CodingAgentKind, PermissionRequest } from "../provider/contract.ts";
@@ -30,4 +31,8 @@ it("keeps the released permission request", () => {
 		[1, "f5d8138f29ef35d4:fe8c9781b5657dac"],
 		HELP,
 	);
+});
+
+it("keeps the usage snapshot contract for already open clients", () => {
+	assert.deepEqual([AcpUsageV1.version, AcpUsageV1.fingerprint], [1, "b09ee059610f73c2"]);
 });

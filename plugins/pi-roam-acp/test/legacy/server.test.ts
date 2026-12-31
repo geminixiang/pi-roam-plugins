@@ -1,5 +1,6 @@
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
 import { AgentKind, AgentConversation, SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
+import { AcpUsage, AcpUsageV1 } from "../../provider/usage.ts";
 import { CodingAgentKind } from "../../provider/contract.ts";
 import assert from "node:assert/strict";
 import { cp, readFile, chmod, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
@@ -9,29 +10,18 @@ import { afterEach, beforeEach, it } from "node:test";
 import { fileURLToPath } from "node:url";
 import {
 	BACKGROUND_CONTEXT as context,
-	type Ctx,
 	idOf,
 	sessionOf,
 	ThingsList,
 	uuidv7,
 	withTicks,
-	type PiRoamPrincipal,
-	type Reference,
 	until,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import { makeWorkspace, makeThing, OneThing, Things } from "@earendil-works/pi-roam/v1/server";
-import {
-	ids,
-	owner,
-	type PagePerson,
-	person,
-	type TestServer,
-	testServer,
-	within,
-} from "@earendil-works/pi-roam/v1/testing";
-import { type AcpSessionId, AcpSessionKind } from "../../contract.ts";
+import { ids, owner, type PagePerson, type TestServer, testServer, within } from "@earendil-works/pi-roam/v1/testing";
+import { AcpSessionKind } from "../../contract.ts";
 
 const ROOT = fileURLToPath(new URL("../../", import.meta.url));
 const FAKE = fileURLToPath(new URL("../fixtures/fake-agent.ts", import.meta.url));
@@ -86,61 +76,8 @@ const make = (by: PagePerson, at = folder) =>
 		return thing;
 	}, context);
 
-const holding = <T>(
-	who: PiRoamPrincipal,
-	thing: AcpSessionId,
-	act: (ref: Reference<typeof AcpSessionKind.contract>, ctx: Ctx<PiRoamPrincipal>) => Promise<T>,
-) =>
-	t.host.root(async (ctx) => act(await ctx.get(AcpSessionKind.contract, { workspace: pi, thing }), ctx), context, {
-		principal: who,
-	});
-
-it("finishes a turn nobody watches", async () => {
-	const ann = await person(t, { name: "Ann", in: [pi] }, context);
-	const session = await make(ann);
-	await holding(ann, session, (ref, ctx) => ref.send!({ text: "slow" }, ctx));
-	await new Promise((resolve) => setTimeout(resolve, 1_500));
-	await holding(ann, session, async (ref, ctx) => {
-		const { rows } = await until(ref.items!, ({ rows: all }) => all.length === 2, within("both rows", ctx));
-		assert.deepEqual(
-			rows.map(({ text }) => text),
-			["Hello from the agent", "slow"],
-		);
-		assert.equal(rows[1]?.from?.name, "Ann");
-		assert.equal(ref.live!.value.error, "");
-	});
-});
-
-it("starts nothing for a person without Use of This device", async () => {
-	const ann = await person(t, { name: "Ann", in: [pi] }, context);
-	const ben = await person(t, { name: "Ben", in: [pi], role: "participant" }, context);
-	const session = await make(ann);
-	await assert.rejects(make(ben));
-	await holding(ben, session, async (ref, ctx) => {
-		await assert.rejects(async () => ref.send!({ text: "hi" }, ctx));
-		await assert.rejects(async () => ref.wake!(ctx));
-	});
-});
-
-it("refuses a folder that is not there", async () => {
-	const ann = await person(t, { name: "Ann", in: [pi] }, context);
-	await assert.rejects(make(ann, path.join(folder, "missing")), /no folder/);
-});
-
-it("keeps archive separate from stopping and reveals new work", async () => {
-	const ann = await person(t, { name: "Ann", in: [pi] }, context);
-	const session = await make(ann);
-	await holding(ann, session, async (ref, ctx) => {
-		await ref.send!({ text: "echo" }, ctx);
-		await until(ref.activity!, (a) => a.at > 0 && a.state === "succeeded", within("answer", ctx));
-		await ref.archiveActivity!({ archived: true }, ctx);
-		await until(ref.activity!, (a) => a.archived, within("archive", ctx));
-		await ref.send!({ text: "edit" }, ctx);
-		await until(ref.activity!, (a) => a.state === "asking" && !a.archived, within("approval", ctx));
-		await assert.rejects(ref.archiveActivity!({ archived: true }, ctx));
-		await ref.stop!(ctx);
-		await until(ref.activity!, (a) => a.state === "succeeded" && !a.archived, within("stop", ctx));
-	});
+it("rejects standalone creation even for an owner with a working device", async () => {
+	await assert.rejects(make(await owner(t, context)), /read-only/);
 });
 
 for (const prompt of ["normal", "disconnect"])
@@ -194,14 +131,29 @@ for (const prompt of ["normal", "disconnect"])
 				assert.equal(answers.length, count);
 				return answers.at(-1);
 			}, context);
+		if (prompt === "normal") {
+			await (
+				await t.client(ann, context)
+			).root(async (ctx) => {
+				const usage = withTicks(await ctx.get(AcpUsage, { session }), "read");
+				assert.ok(usage);
+				assert.deepEqual(usage.rows.value, []);
+				assert.equal((await submit("normal", 1))?.stopReason, "stop");
+				const next = await until(usage.rows, (rows) => rows.length > 0, within("live usage", ctx));
+				assert.deepEqual(next, [{ model: "default", input: 12, output: 2, cacheRead: 0, cacheWrite: 0, usd: 0 }]);
+				const older = withTicks(await ctx.get(AcpUsageV1, { session }), "read");
+				assert.ok(older);
+				assert.deepEqual(await older.snapshot({}, ctx), next);
+				assert.equal(await readFile(file, "utf8"), "high\n");
+			}, context);
+			return;
+		}
 		const first = await submit(prompt, 1);
 		assert.equal(await readFile(file, "utf8"), "high\n");
-		assert.equal(first?.stopReason, prompt === "normal" ? "stop" : "aborted");
-		if (prompt === "disconnect") {
-			assert.match(first?.errorMessage ?? "", /outcome unknown/i);
-			t = await t.restart(context);
-			const next = await submit("new message", 2);
-			assert.equal(next?.stopReason, "stop");
-			assert.equal(await readFile(file, "utf8"), "high\nhigh\n");
-		}
+		assert.equal(first?.stopReason, "aborted");
+		assert.match(first?.errorMessage ?? "", /outcome unknown/i);
+		t = await t.restart(context);
+		const next = await submit("new message", 2);
+		assert.equal(next?.stopReason, "stop");
+		assert.equal(await readFile(file, "utf8"), "high\nhigh\n");
 	});

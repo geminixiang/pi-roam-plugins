@@ -21,6 +21,10 @@ Exercise a failed item, a long name, more than eight rows, filtering, single and
 
 Relative to the installed `@earendil-works/pi-roam` package, compare `plugins/subagents/subagents-bar.tsx` (summary, focus and anchor), `plugins/subagents/agent-list.tsx` (grouping, filtering and actions), `plugins/subagents/subagents.module.css` (pointer and touch), `plugins/subagents/elapsed.tsx` (clock) and `plugins/coding/session-frame.tsx` (dock). Prefer public Pi Roam and Elanor primitives. Treat DOM placement as version-specific and keep a fallback.
 
+## ACP is a filter
+
+Open the same native conversation from both lists. Confirm the ACP chip counts only children whose current provider is a visible ACP agent, even after renaming or switching models. Archive in one list and restore in the other. Confirm a non-ACP child survives bulk archive in ACP. Use the native composer for Stop. Standalone history is not a source of tasks.
+
 ## Shared implementation
 
 Edit `shared/activity/`, then run `node scripts/sync-activity.ts`. Each independently loaded plugin bundles its own copy; `npm run check` rejects drift. Keep the plugin-specific mapping, permissions and data access outside the shared view. In the mobile test show ACP, Background Tasks and Subagents together.

@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.8.0]
+
+- Delegate exclusively through native Subagents. ACP is a filtered view of the same conversations. Old standalone chats remain readable; their executor and tools are retired.
+
+## [0.7.5]
+
+- Follow ACP usage changes from the session worker instead of requesting a ledger snapshot from every open composer after every spend update.
+
+## [0.7.4]
+
+- Show ACP usage directly in the existing cost popover, prepared from native spend updates before opening. One scroll area, no second panel or extra click.
+
+## [0.7.2]
+
+- Read native ACP usage by model from the session ledger inside the native cost popover. Distinguish unknown prices from reported spend without estimating charges.
+
 ## [0.7.0]
 
 - Discover ACP agents on the default machine and run them in the selected chat folder. Never apply a local blanket grant to a remote session.

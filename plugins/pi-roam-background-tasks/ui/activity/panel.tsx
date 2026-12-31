@@ -50,10 +50,59 @@ export type Activity = {
 	stop?: () => Promise<unknown>;
 	archive?: (value: boolean) => Promise<unknown>;
 	open?: () => void;
-	read?: () => Promise<string>;
+	read?: (known?: string) => Promise<{ version: string; output: string } | null>;
 	exitCode?: number | null;
 };
 const isLive = (item: Activity) => ["running", "stopping", "asking"].includes(item.status);
+function TaskOutput({ read, live }: { read: NonNullable<Activity["read"]>; live: boolean }) {
+	const { t } = useMessages(words);
+	const [log, setLog] = useState<string>();
+	const [failed, setFailed] = useState(false);
+	const latest = useRef(read);
+	useLayoutEffect(() => {
+		latest.current = read;
+	});
+	useEffect(() => {
+		let closed = false;
+		let busy = false;
+		let known: string | undefined;
+		let timer: ReturnType<typeof setTimeout>;
+		const load = async () => {
+			clearTimeout(timer);
+			if (document.hidden || busy || closed) return;
+			busy = true;
+			try {
+				const result = await latest.current(known);
+				if (closed) return;
+				if (result) {
+					known = result.version;
+					setLog(result.output);
+				}
+				setFailed(false);
+			} catch {
+				if (closed) return;
+				known = undefined;
+				setLog(undefined);
+				setFailed(true);
+			} finally {
+				busy = false;
+			}
+			if (!closed && live && !document.hidden) timer = setTimeout(() => void load(), 1000);
+		};
+		const resume = () => void load();
+		document.addEventListener("visibilitychange", resume);
+		window.addEventListener("online", resume);
+		resume();
+		return () => {
+			closed = true;
+			clearTimeout(timer);
+			document.removeEventListener("visibilitychange", resume);
+			window.removeEventListener("online", resume);
+		};
+	}, [live]);
+	if (failed) return <div role="alert">{t("activityerror")}</div>;
+	return <pre>{log === undefined ? t("activityloading") : log || t("activityempty")}</pre>;
+}
 export function ActivityPanel({ items, kind }: { items: readonly Activity[]; kind: "acp" | "background" }) {
 	return items.some((item) => !item.archived || isLive(item)) ? <Summary tasks={items} kind={kind} /> : null;
 }
@@ -66,17 +115,10 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 	const [selected, select] = useState("");
 	const [pending, setPending] = useState(false);
 	const [problem, setProblem] = useState(false);
-	const [log, setLog] = useState<string>();
 	const [now, tick] = useState(Date.now);
 	const popup = usePopup();
 	const [query, filter] = useState("");
-	const current = tasks?.find((task) => task.id === selected);
-	const live = current && isLive(current);
 	const open = popup.open;
-	const calls = useRef(current?.read);
-	useLayoutEffect(() => {
-		calls.current = current?.read;
-	});
 	useLayoutEffect(() => {
 		const composer = marker.current?.closest("[data-composer-below]")?.previousElementSibling;
 		const line = composer?.previousElementSibling;
@@ -93,30 +135,10 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 		const timer = setInterval(() => tick(Date.now()), 1000);
 		return () => clearInterval(timer);
 	}, [open]);
-	useEffect(() => {
-		if (!selected || !open || !calls.current) return;
-		let closed = false;
-		let timer: ReturnType<typeof setTimeout>;
-		const load = async () => {
-			try {
-				const result = await calls.current?.();
-				if (!closed && result !== undefined) setLog(result);
-			} catch {
-				if (!closed) setProblem(true);
-			}
-			if (!closed && live) timer = setTimeout(() => void load(), 1000);
-		};
-		void load();
-		return () => {
-			closed = true;
-			clearTimeout(timer);
-		};
-	}, [selected, open, live]);
-
 	const visible = tasks.filter((item) => !item.archived || isLive(item));
 	const allActive = visible.filter(isLive);
 	const asking = allActive.some((item) => item.status === "asking");
-	const matches = visible.filter((item) => !query || matchesWords(item.label, query));
+	const matches = visible.filter((item) => !query || matchesWords(item.label + " " + (item.subtitle ?? ""), query));
 	const archived = new Set(tasks.filter((item) => item.archived && !isLive(item)).map((item) => item.id));
 	const active = matches
 		.filter(isLive)
@@ -175,7 +197,6 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 								task.open();
 								return;
 							}
-							setLog(undefined);
 							select(expanded ? "" : id);
 						}}
 					>
@@ -188,16 +209,18 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 						</time>
 					</button>
 					{isLive(task) ? (
-						<button
-							type="button"
-							disabled={status === "stopping" || !task.stop}
-							onClick={() => {
-								setProblem(false);
-								void task.stop?.().catch(() => setProblem(true));
-							}}
-						>
-							{t("activitystop")}
-						</button>
+						task.stop && (
+							<button
+								type="button"
+								disabled={status === "stopping" || !task.stop}
+								onClick={() => {
+									setProblem(false);
+									void task.stop?.().catch(() => setProblem(true));
+								}}
+							>
+								{t("activitystop")}
+							</button>
+						)
 					) : (
 						<Tooltip.Root>
 							<Tooltip.Trigger
@@ -221,10 +244,10 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 						</Tooltip.Root>
 					)}
 				</div>
-				{expanded && (
+				{expanded && open && task.read && (
 					<div className={css.details}>
 						{exitCode !== null && <small>Exit code {exitCode}</small>}
-						<pre>{log === undefined ? t("activityloading") : log || t("activityempty")}</pre>
+						<TaskOutput read={task.read} live={isLive(task)} />
 					</div>
 				)}
 			</div>
@@ -262,7 +285,7 @@ function Summary({ tasks, kind }: { tasks: readonly Activity[]; kind: "acp" | "b
 							data-background-panel={kind === "background" ? "" : undefined}
 							data-activity-panel={kind}
 						>
-							<Popover.Title className={css.title}>{title}</Popover.Title>
+							<Popover.Title className={css.title}>{kind === "acp" ? t("activityacp") : title}</Popover.Title>
 							{(visible.length > 8 || query !== "") && (
 								<SearchField value={query} onChange={filter} placeholder={t("activitysearch")} />
 							)}

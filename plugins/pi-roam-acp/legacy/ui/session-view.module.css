@@ -81,16 +81,6 @@
 	);
 }
 
-.working {
-	display: inline-flex;
-	flex: none;
-	margin-inline-end: calc(var(--semantic-dimension-space-gap-small) - var(--semantic-dimension-space-gap-medium));
-}
-
-.working + * :where([data-semantic]) > svg {
-	display: none;
-}
-
 .extra::before {
 	content: " · " / "";
 }
@@ -148,8 +138,7 @@
 	white-space: pre-wrap;
 }
 
-.detail,
-.change pre {
+.detail {
 	max-block-size: 20rem;
 	margin: 0;
 	padding: var(--semantic-dimension-space-padding-small);
@@ -159,101 +148,4 @@
 	font-size: 0.8125rem;
 	overflow-wrap: anywhere;
 	white-space: pre-wrap;
-}
-
-.change {
-	margin: 0 0 var(--semantic-dimension-space-gap-small);
-}
-
-.change figcaption {
-	padding-block: var(--semantic-dimension-space-padding-xx-small);
-	overflow-wrap: anywhere;
-}
-
-.change :is(del, ins) {
-	display: block;
-	text-decoration: none;
-}
-
-.change del {
-	color: var(--semantic-color-text-negative);
-}
-
-.change ins {
-	color: var(--semantic-color-text-positive);
-}
-
-.change del::before {
-	content: "- ";
-}
-
-.change ins::before {
-	content: "+ ";
-}
-
-.ask {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
-	padding: var(--semantic-dimension-space-padding-medium);
-	border: var(--semantic-dimension-border-width-small) solid var(--semantic-color-border-warning);
-	border-radius: var(--semantic-dimension-radius-medium);
-	overflow-wrap: anywhere;
-}
-
-.answers {
-	display: flex;
-	flex-wrap: wrap;
-	gap: var(--semantic-dimension-space-gap-small);
-}
-
-.answers > button {
-	max-inline-size: 100%;
-}
-
-@media (pointer: coarse) {
-	.answers > button {
-		min-block-size: 2.75rem;
-	}
-}
-
-.pickers {
-	margin: 0;
-	padding: 0;
-	border: 0;
-	display: flex;
-	flex: 1;
-	flex-wrap: wrap;
-	align-items: center;
-	gap: var(--semantic-dimension-space-gap-x-small) var(--semantic-dimension-space-gap-medium);
-	min-inline-size: 0;
-}
-
-.pickers button {
-	font: var(--semantic-typography-ui-secondary);
-}
-
-.folder {
-	margin-inline-start: auto;
-	overflow: hidden;
-	color: var(--semantic-color-text-secondary);
-	font: var(--semantic-typography-ui-tertiary);
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
-@container (inline-size <= 40rem) {
-	.folder {
-		display: none;
-	}
-}
-
-.permission,
-.stepDetail {
-	display: flex;
-	flex-direction: column;
-	gap: var(--semantic-dimension-space-gap-small);
-	min-inline-size: 0;
-	-webkit-user-select: text;
-	user-select: text;
 }

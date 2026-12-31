@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { TaskLog, tail } from "../output.ts";
+import { changedLog, TaskLog, tail } from "../output.ts";
 it("counts earlier bytes for a gap and a requested tail", () => {
 	const log = new TaskLog();
 	log.append(Buffer.from("一\n二\n三\n"), 9);
@@ -14,4 +14,19 @@ it("joins split characters and reports overflow without half a character", () =>
 	const snap = log.snapshot();
 	assert.equal(snap.skipped, 6465);
 	assert.equal(snap.output, bytes.subarray(6465).toString());
+});
+
+it("revalidates the displayed tail, including gaps and same-size replacements", () => {
+	const log = new TaskLog();
+	const read = (known?: string) => changedLog(tail(log.snapshot()), known);
+	log.append(Buffer.alloc(65536, 65), 0);
+	const initial = read();
+	assert.ok(initial);
+	assert.equal(read(initial.version), null);
+	log.append(Buffer.of(65), 65536);
+	const wrapped = read(initial.version);
+	assert.ok(wrapped);
+	assert.ok(wrapped.output.startsWith("[1 earlier bytes omitted]\n"));
+	log.append(Buffer.alloc(65536, 66), 1);
+	assert.ok(read(wrapped.version)?.output.endsWith("B"));
 });

@@ -1,0 +1,68 @@
+[data-figure-detail="cost"]:has(> div > .detail) {
+	display: flex;
+	flex-direction: column;
+	box-sizing: border-box;
+	inline-size: min(20rem, calc(100vw - 1.5rem), var(--available-width, 100vw));
+	max-block-size: min(70dvh, calc(var(--available-height, 100dvh) - 8px));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	> * {
+		flex: none;
+		min-inline-size: 0;
+	}
+	> section > header:has([data-figure-headline]) > :first-child {
+		white-space: normal;
+		overflow-wrap: anywhere;
+	}
+	> section > ul:has([data-cost-agent]) {
+		max-block-size: none;
+		overflow: visible;
+	}
+}
+.detail {
+	margin-block-start: 0.85rem;
+	font: var(--semantic-typography-ui-secondary);
+	font-variant-numeric: tabular-nums;
+	overflow-wrap: anywhere;
+}
+.model {
+	margin-block: 0.55rem;
+}
+.model div {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.5rem;
+	margin-block: 0.15rem;
+}
+.model div span:last-child {
+	text-align: end;
+}
+.model div span:first-child,
+.detail small {
+	color: var(--semantic-color-text-secondary);
+}
+.detail small {
+	display: block;
+	font-size: 0.8rem;
+	line-height: 1.45;
+}
+
+.heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px;
+}
+.heading button {
+	display: none;
+	font: inherit;
+	color: var(--semantic-color-text-link);
+	background: none;
+	border: none;
+	padding: 4px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+[data-figure-detail="cost"]:has([data-cost-agent]) .heading button {
+	display: block;
+}

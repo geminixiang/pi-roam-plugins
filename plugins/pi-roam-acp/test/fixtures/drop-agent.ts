@@ -45,7 +45,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
 					update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: `received ${effort}` } },
 				},
 			});
-			return reply({ stopReason: "end_turn" });
+			return reply({ stopReason: "end_turn", usage: { inputTokens: 12, outputTokens: 2, totalTokens: 14 } });
 		}
 		default:
 			if (id !== undefined) reply({});

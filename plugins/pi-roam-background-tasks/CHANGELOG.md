@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.4.3]
+
+- Share activity controls with the native ACP subagent filter. Only show Stop when available.
+
+## [0.4.2]
+
+- Skip unchanged log text when polling an expanded task. Pause reads in hidden tabs and check again on return.
+
+## [0.4.1]
+
+- Show the task name and localized outcome in new completion messages. Keep the task ID and exit code available to the agent without showing tool instructions in chat.
+- Suppress the routine GitHub stream renewal timeout in the task log. Real failures and task timeouts still surface.
+
 ## [0.4.0]
 
 - Wait for a GitHub pull request with `start({pullRequest})`. It listens to GitHub Event Streams instead of polling, and wakes the conversation when pending checks finish or someone reviews, comments, merges or closes.
