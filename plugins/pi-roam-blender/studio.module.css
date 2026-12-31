@@ -1,0 +1,187 @@
+.panel {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0px;
+	min-block-size: 0;
+	min-inline-size: 0;
+	overflow: auto;
+	background: var(--semantic-color-background-canvas);
+	font-size: 13px;
+	container-type: inline-size;
+}
+.panel button,
+.panel select,
+.panel a {
+	appearance: none;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 34px;
+	border: 0;
+	border-radius: 10px;
+	padding: 6px 11px;
+	font: inherit;
+	color: inherit;
+	background: var(--semantic-color-background-fill-secondary);
+	cursor: pointer;
+	text-decoration: none;
+}
+.panel select {
+	flex: 1;
+	min-width: 0;
+	appearance: auto;
+	border: 0;
+	background: transparent;
+}
+.panel button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+.bar,
+.controls,
+.views {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+}
+.bar,
+.footer {
+	padding: 10px 12px;
+}
+.bar > svg {
+	width: 18px;
+	flex: none;
+}
+.panel .primary,
+.panel a {
+	background: light-dark(#216657, #9dddc7);
+	color: light-dark(white, #123a30);
+	font-weight: 600;
+}
+.panel button:hover:not(:disabled),
+.panel a:hover {
+	filter: brightness(0.92);
+}
+.stage {
+	position: relative;
+	flex: 1;
+	min-height: 220px;
+	overflow: hidden;
+	isolation: isolate;
+	color: #303636;
+	background: radial-gradient(ellipse at 45% 40%, #faf9f7, #e5e4de);
+}
+.stage canvas,
+.stage img {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	display: block;
+	touch-action: none;
+}
+.stage img {
+	object-fit: contain;
+	background: #212629;
+}
+.center,
+.busy {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	gap: 14px;
+	text-align: center;
+	overflow-wrap: anywhere;
+	height: 100%;
+	padding: 14px;
+	box-sizing: border-box;
+}
+.stage .center,
+.busy {
+	position: absolute;
+	inset: 0;
+}
+.busy {
+	background: #edeee9de;
+}
+.busy progress {
+	accent-color: #216657;
+	max-width: 72%;
+}
+.stage button {
+	background: #ffffffd9;
+	color: #303636;
+}
+.views {
+	position: absolute;
+	inset: 10px auto auto 10px;
+	flex-wrap: wrap;
+	max-width: calc(100% - 20px);
+	background: #ffffffd9;
+	padding: 3px;
+	gap: 0;
+	border-radius: 12px;
+	box-shadow: 0 2px 8px #1e332615;
+}
+.views button {
+	background: transparent;
+	font-size: 12px;
+	min-height: 30px;
+	padding-inline: 9px;
+}
+.views button:hover:not(:disabled) {
+	background: #e1ede7;
+}
+.hint {
+	position: absolute;
+	bottom: 10px;
+	left: 50%;
+	transform: translateX(-50%);
+	width: max-content;
+	max-width: 90%;
+	border-radius: 12px;
+	padding: 4px 10px;
+	font-size: 11px;
+	pointer-events: none;
+	background: #fff9;
+	text-align: center;
+}
+.footer {
+	display: grid;
+	gap: 10px;
+	overflow-wrap: anywhere;
+}
+.controls {
+	flex-wrap: wrap;
+	justify-content: flex-end;
+}
+.controls small,
+.name {
+	margin-inline-end: auto;
+}
+.name {
+	font-weight: 600;
+}
+.notice,
+.controls small {
+	color: var(--semantic-color-text-secondary);
+}
+@container (width < 420px) {
+	.panel button {
+		padding-inline: 8px;
+	}
+	.controls small {
+		display: none;
+	}
+	.name {
+		flex: 1 0 100%;
+	}
+	.bar,
+	.footer {
+		padding: 7px 8px;
+	}
+	.controls {
+		gap: 4px;
+	}
+}

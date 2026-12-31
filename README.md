@@ -14,6 +14,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | [IME Enter](plugins/pi-roam-ime)                     | The Enter that picks a word in an input method never sends the message                                                                   |
 | [Web Search](plugins/pi-roam-web-search)             | Native web search through CLIProxyAPI                                                                                                    |
 | [Background Tasks](plugins/pi-roam-background-tasks) | Run Bash in the background and wake the conversation on completion                                                                       |
+| [Blender](plugins/pi-roam-blender)                   | Inspect a 3D scene beside chat and render a Cycles still from a selected view                                                            |
 | [System Map](plugins/pi-roam-system-map)             | Trace services and inspect shared measurements with an agent                                                                             |
 
 <picture>
