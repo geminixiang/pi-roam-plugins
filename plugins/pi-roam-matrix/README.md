@@ -1,6 +1,16 @@
 # Matrix Reader
 
-Pi Roam 1.12.0 worker and a separate optional foreground monitor. No server, bridge or account is provisioned. No posting, joining, marking read or decrypting. A Matrix access token may grant writes even though this code only uses GET: use a dedicated, authorized account with minimal room access. Only use on a trusted worker with trusted agents and no untrusted users sharing its OS account. A session restriction includes that session's subagents. Message text returned to Pi can go to the model and transcript. Do not attach company rooms without approval.
+Sign in to local Matrix from Pi or let a scoped agent read selected rooms.
+
+## Owner controls
+
+In Global → Settings → Things → Matrix, the Pi owner can sign in to the existing local Synapse, list joined rooms, inspect recent text, and sign out. Use HTTPS for remote Roam. The browser never has to connect to the Mac’s loopback address. This deployment expects `https://127.0.0.1:18008` on the Pi server and `~/.local/share/pi-matrix/local.crt`. Create account uses the local Synapse registration command inside `colima-pi-matrix` (`/opt/homebrew/bin/docker`, container `synapse`) to create a standard, non-admin account. A Matrix account is not a Slack login. No automatic bridge authorization or message forwarding. Only use a trusted Pi host.
+
+The owner-only RPC is untraced. Passwords are not stored by this plugin. Login tokens stay in memory for the settings connection; use Sign out to revoke the Matrix session before closing. Unexpected server shutdowns can leave a session listed on Synapse. Owner login does not grant agent access.
+
+## Separate agent access
+
+Pi Roam 1.12.0 worker and optional foreground monitor. No posting, joining, marking read or decrypting. A Matrix access token may grant writes even though the reader only uses GET: use a dedicated, authorized account with minimal room access. Only use on a trusted worker with trusted agents and no untrusted users sharing its OS account. A session restriction includes that session's subagents. Message text returned to Pi can go to the model and transcript. Do not attach company rooms without approval.
 
 Create `~/.config/pi-roam-matrix/config.json` locally in a private directory (0700), file mode 0600, never in the project or chat. Use the HTTPS origin without a trailing slash, real room IDs, your Matrix user and the one authorized Pi session ID:
 

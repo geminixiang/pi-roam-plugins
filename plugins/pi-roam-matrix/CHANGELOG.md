@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.2.0]
+
+Add owner-only local Matrix registration, sign-in, room reading and logout in Global settings.
+
 ## [0.1.2]
 
 Support local Matrix TLS without changing system trust. Verify account and allowed room membership without reading messages.

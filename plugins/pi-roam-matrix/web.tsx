@@ -1,8 +1,18 @@
+import { AccountKind } from "./account.ts";
+import { AccountSettings } from "./account-view.tsx";
+import { thingPage } from "@earendil-works/pi-roam/v1/web";
 import { defineFacet, Translations } from "@earendil-works/pi-roam/v1";
 import { CheckRow, ForumIcon } from "@earendil-works/pi-roam/v1/web";
 import { switchesPage } from "@earendil-works/pi-roam/v1/web/harness";
 import { kind, names, messages } from "./contract.ts";
 export default defineFacet((_host, self) => {
+	thingPage(self, AccountKind, {
+		title: messages.message("accountTitle"),
+		icon: ForumIcon,
+		configuration: true,
+		views: [],
+		settings: { component: AccountSettings },
+	});
 	self.contribute(Translations, messages.translations);
 	switchesPage(self, kind, {
 		makeRow: CheckRow,
