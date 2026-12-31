@@ -5,14 +5,14 @@ import { mkdtemp, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Studio, Selection, chunk, type Scene } from "./contract.ts";
-import { project, resolveScene, scenes, validCamera } from "./files.ts";
+import { exactScene, project, resolveScene, scenes, validCamera } from "./files.ts";
 import { runBlender } from "./engine.ts";
 
 const fail = (error: string) => ({ id: "", size: 0, error });
 export default defineFacet((host) => {
 	const shares = new Map<string, { source: string; scene: Scene; value: string }>();
-	const running = new Map<string, AbortController>();
-	const output = new Map<string, { id: string; scene: Scene; source: string; data: Buffer }>();
+	const running = new Map<string, { controller: AbortController; done: Promise<void>; kind: string }>();
+	const output = new Map<string, { session: string; scene: Scene; source: string; data: Buffer }>();
 	host.serve(
 		Studio,
 		({ session }, _principal, _grant, self) => {
@@ -26,6 +26,16 @@ export default defineFacet((host) => {
 			};
 			return {
 				progress: self.derive([progress], ([p]) => p),
+				file: async ({ path }) => {
+					try {
+						const p = await settings();
+						const file = p && (await exactScene(p.folder, path));
+						if (file) return { files: [file], error: "" };
+					} catch {
+						return { files: [], error: "無法開啟此檔案，請確認檔案仍在原處。" };
+					}
+					return { files: [], error: "此檔案不在這個對話已連接的 Blender 資料夾。" };
+				},
 				list: async () => {
 					try {
 						const p = await settings();
@@ -36,10 +46,14 @@ export default defineFacet((host) => {
 					}
 				},
 				build: async ({ scene, camera, kind }, ctx) => {
+					const active = running.get(session);
+					if (active && active.kind === "preview" && kind === "preview") await active.done;
+					ctx.abortSignal?.throwIfAborted();
 					if (running.has(session)) return fail("這個對話已有工作執行中。");
 					if (camera && !validCamera(camera)) return fail("視角參數無效。");
 					const controller = new AbortController();
-					running.set(session, controller);
+					const done = Promise.withResolvers<void>();
+					running.set(session, { controller, done: done.promise, kind });
 					progress.set(0);
 					const signal = AbortSignal.any([
 						controller.signal,
@@ -66,11 +80,12 @@ export default defineFacet((host) => {
 						const { size } = await stat(path);
 						if (!size || size > 128 * 1024 * 1024) return fail("輸出為空或超過 128 MiB，請簡化場景。");
 						const id = randomUUID();
-						const slot = session + kind;
-						output.set(slot, { id, scene, source, data: await readFile(path) });
-						setTimeout(() => {
-							if (output.get(slot)?.id === id) output.delete(slot);
-						}, 300000).unref();
+						const data = await readFile(path);
+						signal.throwIfAborted();
+						const buffered = Array.from(output.values()).reduce((sum, entry) => sum + entry.data.length, 0);
+						if (buffered + data.length > 256 * 1024 * 1024) return fail("其他場景仍在傳輸，請稍後重試。");
+						output.set(id, { session, scene, source, data });
+						setTimeout(() => output.delete(id), 300000).unref();
 						return { id, size, error: "" };
 					} catch (e) {
 						if (e instanceof Error && e.message.startsWith("No active scene camera"))
@@ -86,21 +101,27 @@ export default defineFacet((host) => {
 						);
 					} finally {
 						running.delete(session);
+						done.resolve();
 						progress.set(-1);
 						if (dir) await rm(dir, { recursive: true, force: true });
 					}
 				},
 				cancel: async () => {
-					running.get(session)?.abort();
+					running.get(session)?.controller.abort();
 					return null;
 				},
 				part: async ({ id, offset }) => {
-					const file = ["preview", "render"].map((kind) => output.get(session + kind)).find((x) => x?.id === id);
-					if (!file || offset >= file.data.length || (await sourceOf(file.scene)).source !== file.source)
+					const file = output.get(id);
+					if (
+						!file ||
+						file.session !== session ||
+						offset >= file.data.length ||
+						(await sourceOf(file.scene)).source !== file.source
+					)
 						throw forbidden("輸出已過期，請更新預覽。");
 					const part = new Uint8Array(file.data.subarray(offset, offset + chunk));
 					if (offset + part.length === file.data.length) {
-						for (const [slot, buffer] of output) if (buffer === file) output.delete(slot);
+						output.delete(id);
 					}
 					return part;
 				},
@@ -121,7 +142,7 @@ export default defineFacet((host) => {
 				},
 			};
 		},
-		{ admit: admitOwner, untraced: true },
+		{ admit: admitOwner, untraced: true, accepts: { 1: {} } },
 	);
 	host.serve(
 		Selection,

@@ -2,7 +2,7 @@
 	"name": "geminixiang.blender",
 	"title": "Blender",
 	"description": "Inspect a Blender scene and render a still from a session pane.",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"icon": "layers",
-	"requires": ["pi.harness", "pi.sessions", "pi.coding"]
+	"requires": ["pi.harness", "pi.sessions", "pi.coding", "pi.files"]
 }

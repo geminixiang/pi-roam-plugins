@@ -1,6 +1,6 @@
 import { constants } from "node:fs";
 import { open, readdir, realpath, stat, access } from "node:fs/promises";
-import { join, isAbsolute } from "node:path";
+import { join, isAbsolute, basename, dirname } from "node:path";
 import type { Scene, Camera } from "./contract.ts";
 export async function project(dataDir: string, session: string) {
 	const file = await open(join(dataDir, "blender.json"), constants.O_RDONLY | constants.O_NOFOLLOW).catch(() => null);
@@ -34,6 +34,12 @@ export async function scenes(folder: string): Promise<Scene[]> {
 			a.time > b.time ? -1 : a.time < b.time ? 1 : b.name.localeCompare(a.name, undefined, { numeric: true }),
 		)
 		.map(({ name, revision }) => ({ name, revision }));
+}
+export async function exactScene(folder: string, path: string) {
+	if (!isAbsolute(path) || (await realpath(dirname(path))) !== folder) return undefined;
+	const file = (await scenes(folder)).find((f) => f.name === basename(path));
+	if (!file || (await realpath(path)) !== join(folder, file.name)) return undefined;
+	return file;
 }
 export async function resolveScene(folder: string, scene: Scene) {
 	const match = (await scenes(folder)).find((r) => r.name === scene.name && r.revision === scene.revision);

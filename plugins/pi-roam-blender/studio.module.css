@@ -1,3 +1,22 @@
+.file {
+	display: flex;
+	flex-direction: column;
+	min-height: 330px;
+	flex: 1 1 auto;
+}
+[data-files-shown]:has(> div > .file),
+[data-files-shown] > div:not([hidden]):has(> .file) {
+	display: flex;
+	flex-direction: column;
+	flex: 1 1 0px;
+	min-height: 0;
+	min-width: 0;
+}
+.bar .name {
+	flex: 1 1 0;
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
 .panel {
 	display: flex;
 	flex-direction: column;
@@ -148,6 +167,7 @@
 	text-align: center;
 }
 .footer {
+	grid-template-columns: minmax(0, 1fr);
 	display: grid;
 	gap: 10px;
 	overflow-wrap: anywhere;
@@ -174,7 +194,7 @@
 	.controls small {
 		display: none;
 	}
-	.name {
+	.controls .name {
 		flex: 1 0 100%;
 	}
 	.bar,

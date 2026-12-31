@@ -1,4 +1,4 @@
-import { type Context, type SessionId } from "@earendil-works/pi-roam/v1";
+import { withAbortSignal, type Context, type SessionId } from "@earendil-works/pi-roam/v1";
 import { useHeld, useAction, type Held, useMe, RefreshIcon, LayersIcon } from "@earendil-works/pi-roam/v1/web";
 import type { SidePartProps } from "@earendil-works/pi-roam/v1/web/transcript";
 import { useState, useRef, useEffect, useMemo } from "react";
@@ -12,12 +12,12 @@ export function StudioPane({ session }: SidePartProps<undefined>) {
 	if (me?.kind !== "person" || !me.owner) return <div className={css.center}>僅限 Pi 擁有者</div>;
 	return <Connection key={session} session={session} />;
 }
-function Connection({ session }: { session: SessionId }) {
+export function Connection({ session, path }: { session: SessionId; path?: string }) {
 	const params = useMemo(() => ({ session }), [session]);
 	const hold = useHeld(Studio, params, fields);
 	if (hold.kind !== "ready")
 		return <div className={css.center}>{hold.kind === "loading" ? "連接中…" : "Blender 服務無法使用"}</div>;
-	return <Panel held={hold.held} />;
+	return <Panel path={path} held={hold.held} />;
 }
 async function build(
 	held: Held<typeof Studio, typeof fields>,
@@ -36,7 +36,7 @@ async function build(
 	}
 	return out.buffer;
 }
-function Panel({ held }: { held: Held<typeof Studio, typeof fields> }) {
+function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof fields> }) {
 	const action = useAction(held);
 	const { error, pending } = action;
 	const actions = useRef(action);
@@ -56,7 +56,11 @@ function Panel({ held }: { held: Held<typeof Studio, typeof fields> }) {
 	const [job, setJob] = useState("");
 	const [reload, refresh] = useState(0);
 	const canvas = useRef<HTMLCanvasElement>(null);
-	const { list } = held.plain;
+	const { list, file } = held.plain;
+	const latest = useRef(held);
+	useEffect(() => {
+		latest.current = held;
+	}, [held]);
 	const progress = held.data.progress;
 	function reset() {
 		setModel(undefined);
@@ -68,20 +72,34 @@ function Panel({ held }: { held: Held<typeof Studio, typeof fields> }) {
 		say("");
 	}
 	useEffect(() => {
-		let alive = true;
+		const ctrl = new AbortController();
 		void actions.current
-			.overlap((ctx) => list({}, ctx))
+			.overlap((ctx) => (path ? file({ path }, ctx) : list({}, ctx)))
 			.then((r) => {
-				if (!alive || r.kind !== "done") return;
+				if (ctrl.signal.aborted || r.kind !== "done") return;
 				const { files: next, error: problem } = r.value;
 				setFiles(next);
 				say(problem || (!next.length ? "資料夾內沒有 .blend 檔案。" : ""));
 				pick((old) => (reload ? next.find((f) => f.name === old?.name) : undefined) ?? next[0]);
+				if (path && next[0]) {
+					const selectedScene = next[0];
+					setJob("匯出預覽");
+					void actions.current
+						.overlap((ctx) => build(latest.current, withAbortSignal(ctrl.signal, ctx), selectedScene, "preview"))
+						.then((result) => {
+							if (ctrl.signal.aborted) return;
+							setJob("");
+							if (result.kind === "done") {
+								if (typeof result.value === "string") say(result.value);
+								else setModel(result.value);
+							}
+						});
+				}
 			});
 		return () => {
-			alive = false;
+			ctrl.abort();
 		};
-	}, [list, reload]);
+	}, [list, file, path, reload]);
 	useEffect(() => {
 		if (!model || !canvas.current) return;
 		const ctrl = new AbortController();
@@ -142,21 +160,25 @@ function Panel({ held }: { held: Held<typeof Studio, typeof fields> }) {
 		<section className={css.panel} data-blender-studio="">
 			<div className={css.bar}>
 				<LayersIcon />
-				<select
-					aria-label="場景"
-					disabled={pending || !files.length}
-					value={scene?.name ?? ""}
-					onChange={(e) => {
-						reset();
-						pick(files.find((f) => f.name === e.target.value));
-					}}
-				>
-					{files.map((f) => (
-						<option value={f.name} key={f.name}>
-							{f.name}
-						</option>
-					))}
-				</select>
+				{path ? (
+					<span className={css.name}>{scene?.name}</span>
+				) : (
+					<select
+						aria-label="場景"
+						disabled={pending || !files.length}
+						value={scene?.name ?? ""}
+						onChange={(e) => {
+							reset();
+							pick(files.find((f) => f.name === e.target.value));
+						}}
+					>
+						{files.map((f) => (
+							<option value={f.name} key={f.name}>
+								{f.name}
+							</option>
+						))}
+					</select>
+				)}
 				<button
 					type="button"
 					aria-label="重新整理場景"

@@ -1,5 +1,6 @@
 import {
 	arr,
+	evolve,
 	bytes,
 	int,
 	method,
@@ -18,7 +19,7 @@ export type Camera = Static<typeof Camera>;
 const scene = obj({ name: str(), revision: str() });
 export type Scene = Static<typeof scene>;
 export const chunk = 512 * 1024;
-export const Studio = blender.remote("studio", {
+const StudioV1 = blender.remote("studio", {
 	version: 1,
 	params: { session: SessionId },
 	hostAddress: () => Server(),
@@ -35,6 +36,9 @@ export const Studio = blender.remote("studio", {
 		share: method(obj({ scene, name: str({ max: 1024 }), camera: Camera })),
 	},
 });
+export const Studio = evolve(StudioV1, (edit) =>
+	edit.addMethod("file", obj({ path: str() }), obj({ files: arr(scene), error: str() })),
+);
 export const Selection = blender.remote("selection", {
 	version: 1,
 	params: {},
