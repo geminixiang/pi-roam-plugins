@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.3.0]
+
+Connect Slack through the local Bridge email flow, list logins and stop safely at unsupported browser challenges. Hide raw IDs on unnamed rooms.
+
 ## [0.2.3]
 
 Restore owner login from Pi Secrets across sessions and restarts. Show Matrix retry delays and avoid repeat sign-ins.

@@ -1,3 +1,6 @@
+import { Slack } from "./slack.ts";
+import { provision } from "./slack-server.ts";
+import { result as slackResult, slackFlow } from "./slack-flow.ts";
 import { execFile } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -142,6 +145,47 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 	});
 	let locked = false;
 	let retryAt = 0;
+	const flows = new Map<string, ReturnType<typeof slackFlow>>();
+	host.serve(
+		Slack,
+		(_params, principal, _grant, self) => {
+			if (principal.kind !== "person") throw Error("Owner required");
+			const person = principal.person;
+			const rows = self.get(store, {});
+			const secrets = self.get(Secrets, {});
+			return {
+				change: async (q, ctx) => {
+					const row = await rows.load({ person }, ctx);
+					if (!row) return slackResult("請先登入 Matrix", "error");
+					const valid = await withSecret(
+						secrets,
+						{ thing: row.thing, token: row.token },
+						async (bytes) => {
+							const auth = JSON.parse(new TextDecoder().decode(bytes));
+							if (auth.user !== "@owner:matrix.localhost") return false;
+							const read = localReader(origin, await cert());
+							const me = await read(new URL("/_matrix/client/v3/account/whoami", origin), {
+								method: "GET",
+								redirect: "error",
+								headers: { Authorization: `Bearer ${auth.token}` },
+								signal: AbortSignal.timeout(12000),
+							});
+							return (await me.json()).user_id === auth.user;
+						},
+						ctx,
+					).catch(() => false);
+					if (!valid) return slackResult("請重新確認本機 Matrix owner 的登入狀態。", "error");
+					let flow = flows.get(person);
+					if (!flow) {
+						flow = slackFlow(provision);
+						flows.set(person, flow);
+					}
+					return flow.change(q);
+				},
+			};
+		},
+		{ admit: admitOwner, untraced: true },
+	);
 	host.serve(
 		Account,
 		(_params, principal, _grant, self) => {
@@ -154,6 +198,9 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				return rows.load({ person }, ctx);
 			}
 			async function forget(ctx: Context) {
+				const pending = flows.get(person);
+				flows.delete(person);
+				if (pending) await pending.cancel();
 				const row = await record(ctx);
 				if (!row) return;
 				await rows.drop({ person }, ctx);
@@ -235,7 +282,7 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 					signal: AbortSignal.timeout(15000),
 				});
 				const data = await res.json();
-				const rooms = Object.keys(data.rooms?.join ?? {}).map((id) => {
+				const rooms = Object.keys(data.rooms?.join ?? {}).map((id, index) => {
 					const events: {
 						state_key?: string;
 						type?: string;
@@ -250,9 +297,9 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 								e.state_key === "@slackbot:matrix.localhost" &&
 								e.content?.membership === "join",
 						)
-							? "Slack Bridge · " + id
+							? "Slack Bridge 管理聊天室"
 							: id);
-					return { id, name: typeof n === "string" ? n : id };
+					return { id, name: typeof n === "string" && n !== id ? n : `未命名聊天室 ${index + 1}` };
 				});
 				const lines: string[] = [];
 				if (room && rooms.some((r) => r.id === room)) {
@@ -264,7 +311,7 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 					user,
 					rooms,
 					lines,
-					status: room ? "最近 30 個事件中的文字訊息" : "已登入 Matrix，這不代表已登入 Slack",
+					status: room ? "最近 30 個事件中的文字訊息" : "",
 				};
 			}
 			return {

@@ -1,3 +1,4 @@
+import { SlackPanel } from "./slack-view.tsx";
 import { deadline } from "./cooldown.ts";
 import { useState, useEffect, useRef } from "react";
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
@@ -95,6 +96,7 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 			{reply?.user ? (
 				<>
 					<Text>{reply.user}</Text>
+					{reply.user === "@owner:matrix.localhost" && <SlackPanel />}
 					<Button disabled={action.pending} onClick={() => run("inspect")}>
 						重新整理聊天室
 					</Button>
@@ -110,7 +112,7 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 						</Button>
 					))}
 					<Button disabled={action.pending} hierarchy="secondary" onClick={() => run("logout")}>
-						登出
+						登出 Matrix
 					</Button>
 				</>
 			) : (

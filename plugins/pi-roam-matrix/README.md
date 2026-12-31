@@ -33,3 +33,11 @@ Optional `node monitor.ts SESSION-ID` runs separately until Ctrl+C. Only explici
 For a local HTTPS endpoint like `https://127.0.0.1:18008`, set `"localTLS": true` in the reader config. Copy only the verified public certificate (never the private key) to `~/.config/pi-roam-matrix/local.crt`. Trust applies only to this client's GET requests on that loopback origin, with normal hostname and expiry checks and no redirects. Replace the file after certificate rotation. No global CA changes or additional daemon are required.
 
 `node verify.ts SESSION-ID` checks the configured Matrix identity and counts joined rooms on the allowlist. It does not fetch message history, log in to external bridges, or report their status. Web clients can stay stopped except for interactive setup. Slack authentication still requires a supported login flow; this reader is not a provisioning service.
+
+## Slack Bridge (local, opt-in)
+
+The Pi owner signed in as `@owner:matrix.localhost` can open Matrix → 連接 Slack. Status reads the local mautrix-slack v3 provisioning API. This deployment uses `/opt/homebrew/bin/docker`, context `colima-pi-matrix`, container `slack`, and a generated private provisioning secret inside the bridge. No published management port, third-party manager, or Slack credentials in chat. The server verifies the stored Matrix session before each operation. The bridge must be trusted. Keep its configuration, data and backups private.
+
+Enter your email only in the owner form. The bridge may request an email code, workspace selection or two-factor code. A single workspace may connect immediately after verification. Connecting a bridge can import conversations onto this machine; do not authorize if policy requires a narrower import scope. No room-level import filter is enforced. Agent permission is separate and not granted by this action. Matrix logout does not log the bridge out of Slack.
+
+CAPTCHA, browser-only and SSO steps are deliberately stopped, not rendered as arbitrary scripts. If one appears, this interface cannot complete that sign-in. Closing a panel is not equivalent to cancellation; cancel an unfinished sign-in explicitly. A pending flow expires on the next check after ten minutes. Reopen or refresh after authorization for updated rooms.
