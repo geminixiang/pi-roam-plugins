@@ -6,7 +6,7 @@ Sign in to local Matrix from Pi or let a scoped agent read selected rooms.
 
 Choose **Matrix** in the sidebar below Connectors, or go to Global → Settings → Things → Matrix. The Pi owner can sign in to the existing local Synapse, list joined rooms, inspect recent text, and sign out. Use HTTPS for remote Roam. The browser never has to connect to the Mac’s loopback address. This deployment expects `https://127.0.0.1:18008` on the Pi server and `~/.local/share/pi-matrix/local.crt`. Create account uses the local Synapse registration command inside `colima-pi-matrix` (`/opt/homebrew/bin/docker`, container `synapse`) to create a standard, non-admin account. A Matrix account is not a Slack login. No automatic bridge authorization or message forwarding. Only use a trusted Pi host.
 
-The owner-only RPC is untraced. Passwords are not stored by this plugin. Login tokens stay in memory for the settings connection; use Sign out to revoke the Matrix session before closing. Unexpected server shutdowns can leave a session listed on Synapse. Owner login does not grant agent access.
+The owner-only RPC is untraced. Passwords are not stored by this plugin. Pi Secrets stores the access token and Matrix ID for the Pi owner. Opening a panel uses the stored credential without submitting a password. Explicit sign-out revokes that Matrix session; a 401 clears it. Temporary failures do not erase the credential. If Matrix supplies a retry delay the form counts down without automatic login attempts. Use a separate test Synapse and port for integration tests, never the personal instance.
 
 ## Separate agent access
 

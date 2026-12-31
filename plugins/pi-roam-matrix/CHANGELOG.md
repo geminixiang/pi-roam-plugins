@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.2.3]
+
+Restore owner login from Pi Secrets across sessions and restarts. Show Matrix retry delays and avoid repeat sign-ins.
+
 ## [0.2.2]
 
 Open Matrix from the sidebar without leaving the current conversation. The owner can also use Global settings.

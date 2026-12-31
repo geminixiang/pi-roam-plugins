@@ -3,12 +3,48 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { request } from "node:https";
-import { type FacetHost, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
-import { admitOwner, thingServer } from "@earendil-works/pi-roam/v1/server";
+import {
+	method,
+	obj,
+	nul,
+	union,
+	ThingId,
+	str,
+	until,
+	type Context,
+	type FacetHost,
+	type PiRoamPrincipal,
+} from "@earendil-works/pi-roam/v1";
+import { Secrets, withSecret } from "@earendil-works/pi-roam/v1/server/secrets";
+import { matrix } from "./plugin.ts";
+import { delayMs, waitStatus } from "./cooldown.ts";
+import { OneThing, admitOwner, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { Account, AccountKind, type Reply } from "./account.ts";
 import { client } from "./client.ts";
 import { localReader } from "./local.ts";
-class RateLimited extends Error {}
+const sessions = matrix.table("owner-credentials", {
+	version: 1,
+	columns: { person: str(), thing: ThingId, token: str() },
+	key: ["person"],
+});
+const handleRow = obj({ thing: ThingId, token: str() });
+const store = matrix.local("stored-session", {
+	version: 1,
+	params: {},
+	members: {
+		load: method(obj({ person: str() }), union([handleRow, nul()])),
+		save: method(obj({ person: str(), thing: ThingId, token: str() }), nul()),
+		drop: method(obj({ person: str() }), nul()),
+	},
+});
+class RateLimited extends Error {
+	readonly ms: number;
+	constructor(ms: number) {
+		super("Rate limited");
+		this.ms = ms;
+	}
+}
+class InvalidSession extends Error {}
 const origin = "https://127.0.0.1:18008";
 const empty = (status: string): Reply => ({ status, user: "", rooms: [], lines: [] });
 const cert = () => readFile(join(homedir(), ".local/share/pi-matrix/local.crt"), "utf8");
@@ -31,7 +67,13 @@ function post(ca: string, path: "login" | "logout", body: object, token?: string
 				});
 				res.on("end", () => {
 					if (res.statusCode !== 200) {
-						reject(res.statusCode === 429 ? new RateLimited() : Error("Matrix refused"));
+						reject(
+							res.statusCode === 429
+								? new RateLimited(delayMs(raw, res.headers["retry-after"]))
+								: path === "logout" && res.statusCode === 401
+									? new InvalidSession()
+									: Error("Matrix refused"),
+						);
 						return;
 					}
 					try {
@@ -78,39 +120,93 @@ export function validName(name: string) {
 }
 export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 	thingServer(host, AccountKind, { implement: () => ({}) });
+	host.serve(store, (_params, self) => {
+		const table = self.table(sessions);
+		return {
+			load: ({ person }, ctx) =>
+				self.tx(async (tx) => {
+					const row = await tx.get(table, { person });
+					return row ? { thing: row.thing, token: row.token } : null;
+				}, ctx),
+			save: (row, ctx) =>
+				self.tx((tx) => {
+					tx.put(table, row);
+					return null;
+				}, ctx),
+			drop: ({ person }, ctx) =>
+				self.tx((tx) => {
+					tx.delete(table, { person });
+					return null;
+				}, ctx),
+		};
+	});
+	let locked = false;
+	let retryAt = 0;
 	host.serve(
 		Account,
-		(_params, _principal, _grant, self) => {
-			let active: { user: string; token: string; ca: string } | undefined;
-			let closed = false,
-				busy = false;
-			const clear = async () => {
-				const old = active;
-				if (!old) return;
-				await post(old.ca, "logout", {}, old.token);
-				active = undefined;
-			};
-			self.open(
-				async () => true,
-				async () => {
-					closed = true;
-					await clear().catch(() => undefined);
-				},
-			);
-			const guard = async (fn: () => Promise<Reply>) => {
-				if (busy) return empty("請等目前的操作完成");
-				busy = true;
+		(_params, principal, _grant, self) => {
+			if (principal.kind !== "person") throw Error("Owner required");
+			const person = principal.person;
+			const rows = self.get(store, {});
+			const secrets = self.get(Secrets, {});
+			const account = self.get(OneThing, { kind: AccountKind.name });
+			async function record(ctx: Context) {
+				return rows.load({ person }, ctx);
+			}
+			async function forget(ctx: Context) {
+				const row = await record(ctx);
+				if (!row) return;
+				await rows.drop({ person }, ctx);
+				await secrets.remove({ thing: row.thing, token: row.token }, ctx);
+			}
+			async function saved(ctx: Context) {
+				const row = await record(ctx);
+				if (!row) return;
+				const value = await withSecret(
+					secrets,
+					{ thing: row.thing, token: row.token },
+					(bytes) => JSON.parse(new TextDecoder().decode(bytes)) as { user: string; token: string },
+					ctx,
+				);
+				return { ...value, ca: await cert() };
+			}
+			async function persist(ctx: Context, user: string, token: string) {
+				const thing = await until(account.thing, (id) => id !== "", ctx);
+				const value = new TextEncoder().encode(JSON.stringify({ user, token }));
+				try {
+					const handle = await secrets.put({ thing, value }, ctx);
+					try {
+						await rows.save({ person, thing, token: handle }, ctx);
+					} catch (error) {
+						await secrets.remove({ thing, token: handle }, ctx);
+						throw error;
+					}
+				} finally {
+					value.fill(0);
+				}
+			}
+			const guard = async (ctx: Context, fn: () => Promise<Reply>) => {
+				if (locked) return empty("請等目前的操作完成，再點重新整理");
+				locked = true;
 				try {
 					return await fn();
 				} catch (error) {
-					if (error instanceof RateLimited) return empty("Matrix 暫時限制登入次數，請稍後再試，不需重設密碼");
-					return empty("連線失敗，請確認本機服務及帳號密碼後重試");
+					if (error instanceof RateLimited) {
+						retryAt = Date.now() + error.ms;
+						return error.ms ? empty(waitStatus(retryAt)) : empty("Matrix 暫時限制登入次數，請稍後再試");
+					}
+					if (error instanceof InvalidSession || (error instanceof Error && error.message === "Matrix HTTP 401")) {
+						await forget(ctx);
+						return empty("Matrix 登入已過期，請重新登入");
+					}
+					return empty("操作失敗，請確認 Matrix 服務、帳號或保險庫。暫時斷線不會清除登入。");
 				} finally {
-					busy = false;
+					locked = false;
 				}
 			};
-			async function view(room: string): Promise<Reply> {
-				if (!active) return empty("請先登入 Matrix");
+			async function view(ctx: Context, room: string) {
+				const active = await saved(ctx);
+				if (!active) return empty(retryAt > Date.now() ? waitStatus(retryAt) : "");
 				const { token, user, ca } = active;
 				const get = localReader(origin, ca);
 				const url = new URL("/_matrix/client/v3/sync", origin);
@@ -172,12 +268,13 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 				};
 			}
 			return {
-				login: ({ mode, name, password }) =>
-					guard(async () => {
-						if (active) await clear();
+				login: ({ mode, name, password }, ctx) =>
+					guard(ctx, async () => {
+						if (await record(ctx)) return view(ctx, "");
+						if (retryAt > Date.now()) return empty(waitStatus(retryAt));
 						if (!validName(name)) return empty("帳號限小寫英文、數字及 . _ -，以英數開頭");
 						const ca = await cert();
-						if (closed) return empty("已關閉");
+
 						if (mode === "create") {
 							if (password.length < 12 || password.trim() !== password || /[\r\n\0]/.test(password))
 								return empty("新密碼至少 12 字，開頭結尾不可有空白");
@@ -191,17 +288,21 @@ export function serveAccounts(host: FacetHost<PiRoamPrincipal>) {
 							initial_device_display_name: "Pi Roam Matrix",
 						});
 						if (!result.access_token || !result.user_id) return empty("無法登入");
-						active = { token: result.access_token, user: result.user_id, ca };
-						if (closed) {
-							await clear();
-							return empty("已關閉");
+						try {
+							await persist(ctx, result.user_id, result.access_token);
+						} catch {
+							await post(ca, "logout", {}, result.access_token).catch(() => undefined);
+							return empty("無法保存登入，請確認 Roam 保險庫可用");
 						}
-						return view("");
+						retryAt = 0;
+						return view(ctx, "");
 					}),
-				inspect: ({ room }) => guard(() => view(room)),
-				logout: () =>
-					guard(async () => {
-						await clear();
+				inspect: ({ room }, ctx) => guard(ctx, () => view(ctx, room)),
+				logout: (_args, ctx) =>
+					guard(ctx, async () => {
+						const active = await saved(ctx);
+						if (active) await post(active.ca, "logout", {}, active.token);
+						await forget(ctx);
 						return empty("已登出");
 					}),
 			};

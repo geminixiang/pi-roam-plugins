@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { deadline } from "./cooldown.ts";
+import { useState, useEffect, useRef } from "react";
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import {
 	type ThingSettingsProps,
@@ -27,6 +28,37 @@ function Connect() {
 function Panel({ held }: { held: Held<typeof Account> }) {
 	const action = useAction(held);
 	const [reply, set] = useState<Reply>();
+	const [loading, load] = useState(true);
+	const [now, tick] = useState(Date.now);
+	const until = deadline(reply?.status ?? "");
+	const seconds = Math.max(0, Math.ceil((until - now) / 1000));
+	const actions = useRef(action);
+	useEffect(() => {
+		actions.current = action;
+	}, [action]);
+	const { inspect } = held.plain;
+	useEffect(() => {
+		let ignore = false;
+		void actions.current
+			.overlap((ctx) => inspect({ room: "" }, ctx))
+			.then((result) => {
+				if (ignore) return;
+				if (result.kind === "done") set(result.value);
+				tick(Date.now());
+				load(false);
+			});
+		return () => {
+			ignore = true;
+		};
+	}, [inspect]);
+	useEffect(() => {
+		if (!until) return;
+		const interval = setInterval(() => {
+			tick(Date.now());
+			if (Date.now() >= until) clearInterval(interval);
+		}, 500);
+		return () => clearInterval(interval);
+	}, [until]);
 	const [create, mode] = useState(false);
 	const [name, user] = useState("owner");
 	const [pwd, password] = useState("");
@@ -53,8 +85,10 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 		);
 		password("");
 		confirm("");
+		tick(Date.now());
 		if (result.kind === "done") set(result.value);
 	}
+	if (loading) return <Text>正在恢復 Matrix 登入…</Text>;
 	return (
 		<Stack gap="medium" align="stretch">
 			<Text>本機 Matrix · matrix.localhost</Text>
@@ -81,7 +115,10 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 				</>
 			) : (
 				<>
-					<Text>請使用 Matrix 帳號，不是 Slack 密碼。關閉設定後可能需要重新登入。此頁不授權 Agent 讀取訊息。</Text>
+					<Text>
+						請使用 Matrix 帳號，不是 Slack 密碼。登入憑證會存入 Roam 保險庫，直到登出或失效。此頁不授權 Agent
+						讀取訊息。
+					</Text>
 					<label>
 						帳號
 						<input
@@ -115,7 +152,7 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 					)}
 					<Button
 						pending={action.pending}
-						disabled={!name || !pwd || (create && (pwd !== again || pwd.length < 12))}
+						disabled={seconds > 0 || !name || !pwd || (create && (pwd !== again || pwd.length < 12))}
 						onClick={() => run("login")}
 					>
 						{create ? "建立本機帳號並登入" : "登入 Matrix"}
@@ -127,7 +164,7 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 							mode(!create);
 							password("");
 							confirm("");
-							set(undefined);
+							if (!until) set(undefined);
 						}}
 					>
 						{create ? "使用已有帳號" : "建立新帳號"}
@@ -135,7 +172,13 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 				</>
 			)}
 			<ErrorLine text={action.error} />
-			<Text>{reply?.status ?? ""}</Text>
+			<output>
+				{until
+					? seconds
+						? `登入次數已達上限，請等 ${seconds} 秒再試。`
+						: "可以重新登入了。"
+					: (reply?.status ?? "")}
+			</output>
 			{reply?.lines.map((line, i) => (
 				<div key={i} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
 					{line}
