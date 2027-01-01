@@ -306,6 +306,10 @@
 		}
 	}
 
+	&:has([data-coding-app="phone"]) [class*="_top_bar_belowBar"]:has(+ * > [data-phone-navigation]) {
+		border-start-start-radius: var(--mochi-sheet);
+	}
+
 	[class*="_coding_belowBar"]:has(+ [class*="_coding_belowBar"] > [data-coding-drawer-kept]) {
 		border-start-end-radius: var(--mochi-sheet);
 	}

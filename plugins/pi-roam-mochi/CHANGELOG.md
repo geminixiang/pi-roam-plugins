@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.6]
+
+- Round the exposed top-left backdrop corner when opening the right-hand phone menu.
+
 ## [0.3.5]
 
 - Match the sidebar backdrop to the rounded chat corner below the shared phone bar.
