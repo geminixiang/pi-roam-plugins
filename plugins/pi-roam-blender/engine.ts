@@ -102,7 +102,7 @@ def preview():
                 obj = s.objects.get(node['name'])
                 if obj is not None and obj.type == 'MESH':
                     glazing_kind = obj.get('glazing')
-                    if isinstance(glazing_kind, str) and glazing_kind in ('clear','frost','pattern','tint'):
+                    if isinstance(glazing_kind, str) and glazing_kind in ('clear','semi','frost','pattern','tint'):
                         node['extras']['roamGlazing'] = glazing_kind
                         alpha = obj.get('preview_alpha')
                         if type(alpha) in (int, float) and 0 <= alpha <= 1:

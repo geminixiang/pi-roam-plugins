@@ -119,6 +119,12 @@ ceiling.hide_render=True
 bpy.context.view_layer.layer_collection.children[ceiling.name].exclude=True
 other=bpy.data.scenes.new('Alternative')
 other.collection.objects.link(obj)
+for i,opacity in enumerate([0.29,0.48]):
+    pane=base.copy()
+    pane.name='Window'+str(i)
+    pane['glazing']='semi'
+    pane['preview_alpha']=opacity
+    other.collection.objects.link(pane)
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
 `;
 
@@ -171,7 +177,12 @@ test("real Blender preserves units and isolates hidden ceiling meshes per scene"
 	assert.doesNotMatch(JSON.stringify(room), /must_not_export|private_note/);
 	assert.equal(panel.translation[1], 300);
 	const other = await preview("Alternative");
-	assert.equal(other.nodes.length, 1);
+	assert.equal(other.nodes.length, 3);
+	for (const [i, alpha] of [0.29, 0.48].entries()) {
+		const pane = other.nodes.find((n: { name: string }) => n.name === `Window${i}`);
+		assert.equal(pane.extras.roamGlazing, "semi");
+		assert.ok(Math.abs(pane.extras.roamAlpha - alpha) < 1e-6);
+	}
 	assert.equal(other.nodes[0].extras.roamCeiling, undefined);
 	await assert.rejects(preview("Missing"), /Blender failed/);
 	assert.deepEqual(await readFile(source), original);

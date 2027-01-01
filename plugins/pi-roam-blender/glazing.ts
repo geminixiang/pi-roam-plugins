@@ -1,6 +1,7 @@
 import { Color, DoubleSide, MeshStandardMaterial, type Mesh, type Object3D } from "three";
 const glass = {
 	clear: { color: 0xbbe3f2, opacity: 0.14, roughness: 0.12 },
+	semi: { color: 0xc7e2ea, opacity: 0.29, roughness: 0.35 },
 	frost: { color: 0xe3eef2, opacity: 0.65, roughness: 0.92 },
 	pattern: { color: 0xc4dfe4, opacity: 0.45, roughness: 0.52 },
 	tint: { color: 0x57757c, opacity: 0.32, roughness: 0.24 },
@@ -9,7 +10,7 @@ export function glazing(mesh: Mesh) {
 	let owner: Object3D = mesh;
 	while (!owner.userData.roamName && owner.parent) owner = owner.parent;
 	const kind: unknown = owner.userData.roamGlazing;
-	if (kind !== "clear" && kind !== "tint" && kind !== "frost" && kind !== "pattern") return;
+	if (kind !== "clear" && kind !== "semi" && kind !== "tint" && kind !== "frost" && kind !== "pattern") return;
 	const preset = glass[kind];
 	const alpha: unknown = owner.userData.roamAlpha;
 	const opacity =

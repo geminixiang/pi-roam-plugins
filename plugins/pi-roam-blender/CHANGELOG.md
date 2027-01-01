@@ -1,5 +1,9 @@
 # Blender
 
+## [0.2.2]
+
+- Support semi-transparent window panes while preserving explicit preview opacity.
+
 ## [0.2.1]
 
 - Preview explicitly marked window panes with per-object opacity without changing the source or Cycles materials.

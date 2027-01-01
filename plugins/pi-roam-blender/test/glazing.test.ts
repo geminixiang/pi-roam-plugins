@@ -25,7 +25,7 @@ test("preview panes do not mutate shared materials, child frames or render data"
 	assert.equal(pane.material, original);
 });
 test("multi-primitive glass respects presets and rejects malformed values", () => {
-	for (const [kind, alpha] of Object.entries({ clear: 0.14, frost: 0.65, pattern: 0.45, tint: 0.32 })) {
+	for (const [kind, alpha] of Object.entries({ clear: 0.14, semi: 0.29, frost: 0.65, pattern: 0.45, tint: 0.32 })) {
 		const group = new Group();
 		const mesh = new Mesh();
 		group.add(mesh);
@@ -39,4 +39,16 @@ test("multi-primitive glass respects presets and rejects malformed values", () =
 	const other = new Mesh();
 	other.userData = { roamName: "Other", roamGlazing: "glass", roamAlpha: 0.5 };
 	assert.equal(glazing(other), undefined);
+});
+
+test("semi glass preserves explicit opacity including both endpoints", () => {
+	for (const value of [0, 0.14, 0.29, 0.48, 0.65, 1]) {
+		const mesh = new Mesh();
+		mesh.userData = { roamName: "Pane", roamGlazing: "semi", roamAlpha: value };
+		const restore = glazing(mesh);
+		assert.ok(restore);
+		assert.ok(!Array.isArray(mesh.material));
+		assert.equal(mesh.material.opacity, value);
+		restore();
+	}
 });
