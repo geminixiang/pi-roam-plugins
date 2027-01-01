@@ -10,10 +10,12 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | [ACP agents](plugins/pi-roam-acp)                    | Claude Code, Codex and Antigravity in Pi's own chat                                                                                      |
 | [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                                                              |
 | [Inbox](plugins/pi-roam-inbox)                       | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
+| [Matrix Reader](plugins/pi-roam-matrix)              | Let private sessions subscribe to permitted Matrix messages, review them and acknowledge locally                                         |
 | [Dictation](plugins/pi-roam-dictation)               | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
 | [IME Enter](plugins/pi-roam-ime)                     | The Enter that picks a word in an input method never sends the message                                                                   |
 | [Web Search](plugins/pi-roam-web-search)             | Native web search through CLIProxyAPI                                                                                                    |
 | [Background Tasks](plugins/pi-roam-background-tasks) | Run Bash in the background and wake the conversation on completion                                                                       |
+| [Blender](plugins/pi-roam-blender)                   | Inspect a 3D scene beside chat and render a Cycles still from a selected view                                                            |
 | [System Map](plugins/pi-roam-system-map)             | Trace services and inspect shared measurements with an agent                                                                             |
 
 <picture>
@@ -23,7 +25,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 
 ## Blender preview
 
-[Blender is available on its feature branch](https://github.com/geminixiang/pi-roam-plugins/tree/feat/blender-viewport/plugins/pi-roam-blender), separately from the bundle on main. Open a local scene from chat or Files, orbit the model and render a still.
+Open a local [Blender](plugins/pi-roam-blender) scene from chat or Files, walk through it at eye level and render a still.
 
 ![Studio.blend open in Pi Roam beside the chat, showing an interactive 3D living room](docs/images/studio-desktop.webp)
 
@@ -35,7 +37,7 @@ For the complete bundle, use Pi Roam 1.12 or newer. On the Plugins page, choose 
 pi-roam plugin install git:github.com/geminixiang/pi-roam-plugins
 ```
 
-This adds every plugin above. Turn off the ones you don't want on the Plugins page.
+This adds every plugin above. Turn off the ones you don't want on the Plugins page. If you installed Blender or Matrix separately, avoid registering the same plugin twice. Both require local setup; see their guides before use.
 
 ## Develop
 
