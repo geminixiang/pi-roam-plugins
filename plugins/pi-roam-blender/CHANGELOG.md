@@ -1,5 +1,9 @@
 # Blender
 
+## [0.2.3]
+
+- Resolve glazing style and opacity per exported material, falling back independently to object hints.
+
 ## [0.2.2]
 
 - Support semi-transparent window panes while preserving explicit preview opacity.

@@ -1,3 +1,6 @@
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { Mesh } from "three";
+import { glazing } from "../glazing.ts";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -125,6 +128,23 @@ for i,opacity in enumerate([0.29,0.48]):
     pane['glazing']='semi'
     pane['preview_alpha']=opacity
     other.collection.objects.link(pane)
+windows=bpy.data.scenes.new('Windows')
+mesh=bpy.data.meshes.new('PaneGeometry')
+mesh.from_pydata([(0,0,0),(1,0,0),(1,0,1),(0,0,1),(1,0,2),(0,0,2)],[],[(3,2,4,5),(0,1,2,3)])
+for style,alpha in [('semi',0.29),('frost',0.52)]:
+    mat=bpy.data.materials.new('PrivateGlass'+style)
+    mat['glazing']=style
+    mat['preview_alpha']=alpha
+    mat['private_note']='must_not_export'
+    mesh.materials.append(mat)
+mesh.polygons[0].material_index=1
+mesh.polygons[1].material_index=0
+for i in range(2):
+    obj=bpy.data.objects.new('TwoPanes'+str(i),mesh)
+    obj['glazing']='semi'
+    obj['preview_alpha']=0.29 if i==0 else 0.7
+    obj.location.x=i*2
+    windows.collection.objects.link(obj)
 bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
 `;
 
@@ -166,7 +186,7 @@ test("real Blender preserves units and isolates hidden ceiling meshes per scene"
 	const room = await preview("Room");
 	const extras = room.scenes[room.scene].extras;
 	assert.equal(extras.roamScene, "Room");
-	assert.deepEqual(extras.roamScenes, ["Alternative", "Room"]);
+	assert.deepEqual(extras.roamScenes, ["Alternative", "Room", "Windows"]);
 	assert.equal(extras.roamFloor, 50);
 	assert.ok(Math.abs(extras.roamUnit - 0.01) < 1e-8);
 	assert.equal(room.nodes.length, 2);
@@ -184,6 +204,33 @@ test("real Blender preserves units and isolates hidden ceiling meshes per scene"
 		assert.ok(Math.abs(pane.extras.roamAlpha - alpha) < 1e-6);
 	}
 	assert.equal(other.nodes[0].extras.roamCeiling, undefined);
+	const windows = await preview("Windows");
+	assert.doesNotMatch(JSON.stringify(windows), /PrivateGlass|must_not_export|private_note/);
+	assert.equal(windows.nodes.length, 2);
+	for (const node of windows.nodes) {
+		const pieces = windows.meshes[node.mesh].primitives;
+		assert.equal(pieces.length, 2);
+		for (const primitive of pieces) {
+			const low = windows.accessors[primitive.attributes.POSITION].min[1] === 0;
+			const hints = windows.materials[primitive.material].extras;
+			assert.equal(hints.roamGlazing, low ? "semi" : "frost");
+			assert.ok(Math.abs(hints.roamAlpha - (low ? 0.29 : 0.52)) < 1e-6);
+		}
+	}
+	const binary = await readFile(join(dir, "Windows.glb"));
+	const gltf = await new GLTFLoader().parseAsync(Uint8Array.from(binary).buffer, "");
+	const alpha: number[] = [];
+	gltf.scene.traverse((node) => {
+		if (!(node instanceof Mesh)) return;
+		const reset = glazing(node);
+		assert.ok(reset);
+		alpha.push(Number(node.material.opacity.toFixed(2)));
+		reset();
+	});
+	assert.deepEqual(
+		alpha.toSorted((a, b) => a - b),
+		[0.29, 0.29, 0.52, 0.52],
+	);
 	await assert.rejects(preview("Missing"), /Blender failed/);
 	assert.deepEqual(await readFile(source), original);
 });

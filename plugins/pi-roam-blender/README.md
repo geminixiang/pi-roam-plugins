@@ -16,7 +16,7 @@ For multi-scene files use **切換場景**. The preview includes hidden ceiling 
 
 ## Window glass
 
-For glass shaders that cannot be exported to glTF, set the **object** property `glazing` on separate pane meshes to `clear`, `semi`, `frost`, `pattern` or `tint`. Optionally set `preview_alpha` to opacity from 0 (transparent) to 1 (opaque). The `semi` default is 0.29; explicit opacity takes precedence. Refresh the file to see the change. These hints affect every material slot on that mesh, not other objects sharing its material. The preview uses translucent color and roughness, not optical refraction, actual frost or a patterned texture. Cycles still renders the original Blender shaders.
+For glass shaders that cannot be exported to glTF, set the **material** or **object** property `glazing` to `clear`, `semi`, `frost`, `pattern` or `tint`. Optionally set `preview_alpha` to opacity from 0 (transparent) to 1 (opaque). The `semi` default is 0.29; explicit opacity takes precedence. Refresh the file to see the change. Each face uses its assigned Blender material. Material hints override object hints independently. A material shared between objects carries the same explicit hints; missing fields use each object’s own defaults. Leave non-glass objects and their materials unmarked. When mixing glass and solid frames in a mesh, mark only the glass materials. The preview uses translucent color and roughness, not optical refraction, actual frost or a patterned texture. Cycles still renders the original Blender shaders.
 
 ## Rendering
 

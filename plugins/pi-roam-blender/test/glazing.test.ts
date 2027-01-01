@@ -52,3 +52,46 @@ test("semi glass preserves explicit opacity including both endpoints", () => {
 		restore();
 	}
 });
+
+test("shared material properties override only the fields they specify", () => {
+	const shared = new MeshPhysicalMaterial();
+	shared.userData = { roamGlazing: "frost" };
+	for (const alpha of [0.29, 0.41]) {
+		const pane = new Mesh(undefined, shared);
+		pane.userData = { roamName: "Pane", roamGlazing: "semi", roamAlpha: alpha };
+		const restore = glazing(pane);
+		assert.ok(restore);
+		assert.equal(pane.material.opacity, alpha);
+		assert.equal(pane.material.roughness, 0.92);
+		restore();
+		assert.equal(pane.material, shared);
+	}
+	shared.userData = { roamAlpha: 0.52 };
+	const solid = new MeshPhysicalMaterial();
+	const pane = new Mesh(undefined, [shared, solid]);
+	pane.userData = { roamName: "Glass", roamGlazing: "semi", roamAlpha: 0.29 };
+	const reset = glazing(pane);
+	assert.ok(reset);
+	assert.deepEqual(
+		pane.material.map((m) => m.opacity),
+		[0.52, 0.29],
+	);
+	reset();
+	assert.deepEqual(pane.material, [shared, solid]);
+	assert.equal(glazing(new Mesh(undefined, shared)), undefined);
+});
+
+test("a material-only glass slot leaves unmarked solid slots and their shadows untouched", () => {
+	const solid = new MeshPhysicalMaterial(),
+		translucent = new MeshPhysicalMaterial();
+	translucent.userData = { roamGlazing: "clear", roamAlpha: 0.2 };
+	const frame = new Mesh(undefined, [solid, translucent]);
+	frame.castShadow = true;
+	const reset = glazing(frame);
+	assert.ok(reset);
+	assert.equal(frame.material[0], solid);
+	assert.equal(frame.material[1].opacity, 0.2);
+	assert.equal(frame.castShadow, true);
+	reset();
+	assert.equal(frame.material[1], translucent);
+});

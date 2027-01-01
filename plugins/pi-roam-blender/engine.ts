@@ -78,6 +78,14 @@ def floor_height():
             height = max(z)
     return height
 
+def glass_hints(source, target):
+    style = source.get('glazing')
+    if isinstance(style, str) and style in ('clear','semi','frost','pattern','tint'):
+        target.setdefault('extras', {})['roamGlazing'] = style
+    alpha = source.get('preview_alpha')
+    if type(alpha) in (int, float) and 0 <= alpha <= 1:
+        target.setdefault('extras', {})['roamAlpha'] = alpha
+
 def preview():
     height = floor_height()
     ceilings = reveal_ceilings()
@@ -96,17 +104,17 @@ def preview():
         for section in ('buffers', 'images'):
             if any('uri' in item for item in gltf.get(section, [])):
                 raise RuntimeError('Non-embedded asset')
+        for material in gltf.get('materials', []):
+            name = material.pop('name', None)
+            source_material = bpy.data.materials.get(name) if name else None
+            if source_material is not None:
+                glass_hints(source_material, material)
         for node in gltf.get('nodes', []):
             if 'name' in node:
                 node.setdefault('extras', {})['roamName'] = node['name']
                 obj = s.objects.get(node['name'])
                 if obj is not None and obj.type == 'MESH':
-                    glazing_kind = obj.get('glazing')
-                    if isinstance(glazing_kind, str) and glazing_kind in ('clear','semi','frost','pattern','tint'):
-                        node['extras']['roamGlazing'] = glazing_kind
-                        alpha = obj.get('preview_alpha')
-                        if type(alpha) in (int, float) and 0 <= alpha <= 1:
-                            node['extras']['roamAlpha'] = alpha
+                    glass_hints(obj, node)
                 if node['name'] in ceilings:
                     node['extras']['roamCeiling'] = True
         extras = gltf['scenes'][gltf.get('scene', 0)].setdefault('extras', {})
