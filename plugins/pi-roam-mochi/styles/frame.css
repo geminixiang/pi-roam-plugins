@@ -306,6 +306,10 @@
 		}
 	}
 
+	[class*="_coding_belowBar"]:has(+ [class*="_coding_belowBar"] > [data-coding-drawer-kept]) {
+		border-start-end-radius: var(--mochi-sheet);
+	}
+
 	[data-coding-drawer] {
 		border-color: transparent;
 		border-start-end-radius: var(--mochi-sheet);

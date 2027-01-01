@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.3.5]
+
+- Match the sidebar backdrop to the rounded chat corner below the shared phone bar.
+
 ## [0.3.4]
 
 - Center the desktop Chat label when it is shorter than the tab minimum width.

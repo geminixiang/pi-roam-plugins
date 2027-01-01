@@ -14,7 +14,7 @@ A soft, round theme for [Pi Roam](https://pi.dev/roam), in light and dark. Short
 
 ## Phone sheets
 
-Below 48rem, standard Pi sheets with a header close button open at the bottom and take only the height their content needs. Long sheets can use the available height and scroll inside. This is a style change: Pi still owns dismissal, Back, focus and the keyboard. It does not replace desktop dialogs, whole pages, sidebar navigation or custom drawers.
+With the shared phone title bar, the sidebar backdrop follows the rounded top corner of the chat. Below 48rem, standard Pi sheets with a header close button open at the bottom and take only the height their content needs. Long sheets can use the available height and scroll inside. This is a style change: Pi still owns dismissal, Back, focus and the keyboard. It does not replace desktop dialogs, whole pages, sidebar navigation or custom drawers.
 
 ## Reading long conversations
 
