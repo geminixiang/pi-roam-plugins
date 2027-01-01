@@ -1,5 +1,7 @@
 import {
 	arr,
+	nul,
+	bool,
 	evolve,
 	bytes,
 	int,
@@ -36,8 +38,16 @@ const StudioV1 = blender.remote("studio", {
 		share: method(obj({ scene, name: str({ max: 1024 }), camera: Camera })),
 	},
 });
-export const Studio = evolve(StudioV1, (edit) =>
+const StudioV2 = evolve(StudioV1, (edit) =>
 	edit.addMethod("file", obj({ path: str() }), obj({ files: arr(scene), error: str() })),
+);
+const options = { sceneName: opt(str({ max: 1024 })), ceiling: opt(bool()) };
+export const Build = obj({ scene, kind: oneOf("preview", "render"), camera: opt(Camera), ...options });
+export const Share = obj({ scene, name: str({ max: 1024 }), camera: Camera, ...options });
+export const Studio = evolve(StudioV2, (edit) =>
+	edit
+		.addMethod("buildScene", Build, obj({ id: str(), size: int(), error: str() }))
+		.addMethod("shareScene", Share, nul()),
 );
 export const Selection = blender.remote("selection", {
 	version: 1,

@@ -25,7 +25,7 @@ export function BlendFile({ file, onStatus }: FileViewerProps) {
 		<div className={css.file} ref={root}>
 			{place &&
 				(me?.kind === "person" && me.owner ? (
-					<Local key={file.path} place={place} path={file.path} />
+					<Local key={JSON.stringify([file.path, file.size])} place={place} path={file.path} />
 				) : (
 					<div className={css.center}>僅限 Pi 擁有者</div>
 				))}

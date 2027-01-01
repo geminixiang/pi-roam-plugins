@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -41,7 +43,7 @@ test(
 			options.progress.mock.calls.map((call) => call.arguments[0]),
 			[20, 99],
 		);
-		assert.equal(await readFile(options.output, "utf8"), JSON.stringify([options.source, null]));
+		assert.equal(await readFile(options.output, "utf8"), JSON.stringify([options.source, { camera: null }]));
 		await writeFile(options.output, "existing");
 		await assert.rejects(runBlender(options), { code: "EEXIST" });
 		assert.equal(await readFile(options.output, "utf8"), "existing");
@@ -79,4 +81,92 @@ test("rejects invalid viewport values before spawning", async (t) => {
 			/Invalid viewport camera/,
 		);
 	}
+});
+
+test("passes scene names and ceiling flags only as JSON data", { skip: process.platform === "win32" }, async (t) => {
+	const options = await setup(t);
+	const sceneName = `天花板 " ' --python-expr`;
+	await runBlender({ ...options, sceneName, ceiling: true });
+	assert.deepEqual(JSON.parse(await readFile(options.output, "utf8")), [
+		options.source,
+		{ camera: null, sceneName, ceiling: true },
+	]);
+	await assert.rejects(runBlender({ ...options, sceneName: "x\0y" }), /Invalid scene name/);
+});
+
+const createScene = String.raw`
+import bpy, sys
+bpy.ops.wm.read_factory_settings(use_empty=True)
+s=bpy.context.scene
+s.name='Room'
+s.unit_settings.system='METRIC'
+s.unit_settings.scale_length=0.01
+bpy.ops.mesh.primitive_cube_add(location=(0,0,45))
+base=bpy.context.object
+base.name='Floor'
+base.scale=(300,250,5)
+ceiling=bpy.data.collections.new('Ceilings')
+s.collection.children.link(ceiling)
+for name in ['Panel', '圖例', 'Annotation']:
+    obj=base.copy()
+    obj.name=name
+    obj.location.z=300
+    ceiling.objects.link(obj)
+ceiling.hide_render=True
+bpy.context.view_layer.layer_collection.children[ceiling.name].exclude=True
+other=bpy.data.scenes.new('Alternative')
+other.collection.objects.link(obj)
+bpy.ops.wm.save_as_mainfile(filepath=sys.argv[-1])
+`;
+
+const blender = process.env.BLENDER_TEST_BINARY;
+test("real Blender preserves units and isolates hidden ceiling meshes per scene", { skip: !blender }, async (t) => {
+	if (!blender) return;
+	const dir = await mkdtemp(join(tmpdir(), "blender-real-"));
+	t.after(() => rm(dir, { recursive: true, force: true }));
+	const source = join(dir, "room.blend");
+	await promisify(execFile)(
+		blender,
+		[
+			"--background",
+			"--factory-startup",
+			"--disable-autoexec",
+			"--offline-mode",
+			"--python-exit-code",
+			"1",
+			"--python-expr",
+			createScene,
+			"--",
+			source,
+		],
+		{ cwd: dir, env: { HOME: dir, TMPDIR: dir, PATH: process.env.PATH } },
+	);
+	const original = await readFile(source);
+	const options = {
+		binary: blender,
+		source,
+		signal: AbortSignal.timeout(40000),
+		progress: t.mock.fn<(percent: number) => void>(),
+	};
+	async function preview(sceneName: string) {
+		const output = join(dir, sceneName + ".glb");
+		await runBlender({ ...options, sceneName, output });
+		const bytes = await readFile(output);
+		return JSON.parse(bytes.toString("utf8", 20, 20 + bytes.readUInt32LE(12)));
+	}
+	const room = await preview("Room");
+	const extras = room.scenes[room.scene].extras;
+	assert.equal(extras.roamScene, "Room");
+	assert.deepEqual(extras.roamScenes, ["Alternative", "Room"]);
+	assert.equal(extras.roamFloor, 50);
+	assert.ok(Math.abs(extras.roamUnit - 0.01) < 1e-8);
+	assert.equal(room.nodes.length, 2);
+	const panel = room.nodes.find((node: { name: string }) => node.name === "Panel");
+	assert.equal(panel.extras.roamCeiling, true);
+	assert.equal(panel.translation[1], 300);
+	const other = await preview("Alternative");
+	assert.equal(other.nodes.length, 1);
+	assert.equal(other.nodes[0].extras.roamCeiling, undefined);
+	await assert.rejects(preview("Missing"), /Blender failed/);
+	assert.deepEqual(await readFile(source), original);
 });

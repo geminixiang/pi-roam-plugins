@@ -1,5 +1,9 @@
 # Blender
 
+## [0.2.0]
+
+- Walk through an interior, place the camera on a floor plan, look up, switch scenes and reveal supported ceilings. Refresh rebuilds the same file.
+
 ## [0.1.1]
 
 - Open a local `.blend` directly in the native file pane from chat or Files.

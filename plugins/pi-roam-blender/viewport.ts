@@ -3,6 +3,8 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import type { Camera } from "./contract.ts";
 
+import { movement, startingPose, turn, type Mode, type Pose } from "./walk.ts";
+
 type Preset = "home" | "top" | "front" | "focus" | "camera";
 
 function loadPreview(bytes: ArrayBuffer) {
@@ -79,6 +81,7 @@ function studio(scene: T.Scene, box: T.Box3, size: number) {
 	grid.material.opacity = 0.16;
 	grid.material.depthWrite = false;
 	scene.add(floor, grid);
+	return grid;
 }
 
 function nameFor(object: T.Object3D) {
@@ -124,6 +127,7 @@ export async function viewport(
 	bytes: ArrayBuffer,
 	select: (name: string) => void,
 	signal: AbortSignal,
+	onMode?: (mode: Mode) => void,
 ) {
 	signal.throwIfAborted();
 	const gltf = await loadPreview(bytes);
@@ -140,13 +144,26 @@ export async function viewport(
 	try {
 		signal.throwIfAborted();
 		scene.updateMatrixWorld(true);
+		const extras = gltf.scene.userData;
+		const scenes: string[] = Array.isArray(extras.roamScenes)
+			? extras.roamScenes.filter((item: unknown) => typeof item === "string")
+			: [];
+		const sceneName: string = typeof extras.roamScene === "string" ? extras.roamScene : "";
+		const unit: number = Number.isFinite(extras.roamUnit) && extras.roamUnit > 0 ? extras.roamUnit : 1;
+		const ceilings = new Set<T.Object3D>();
+		const hidden = new Set<T.Mesh>();
 		const meshes = new Map<T.Mesh, { name: string; box: T.Box3; material: T.Material | T.Material[] }>();
 		const bounds = new T.Box3();
 		const cameras: (T.PerspectiveCamera | T.OrthographicCamera)[] = [];
 		gltf.scene.traverse((node) => {
 			if (node instanceof T.Light) node.visible = false;
 			if (node instanceof T.PerspectiveCamera || node instanceof T.OrthographicCamera) cameras.push(node);
+			if (node.userData.roamCeiling === true || (node.parent && ceilings.has(node.parent))) {
+				ceilings.add(node);
+				node.layers.disable(0);
+			}
 			if (!(node instanceof T.Mesh)) return;
+			for (const material of [node.material].flat()) material.side = T.DoubleSide;
 			node.castShadow = true;
 			node.receiveShadow = true;
 			const source = node instanceof T.InstancedMesh || node instanceof T.SkinnedMesh ? node : node.geometry;
@@ -159,7 +176,11 @@ export async function viewport(
 		const center = bounds.getCenter(new T.Vector3());
 		const size = bounds.getSize(new T.Vector3()).length();
 		if (!Number.isFinite(size) || size <= 0) throw new Error("No visible geometry in the preview.");
-		studio(scene, bounds, size);
+		const floor: number = Number.isFinite(extras.roamFloor) ? extras.roamFloor : bounds.min.y;
+		const grid = studio(scene, bounds, size);
+		const interior = new T.HemisphereLight(0xfffaf1, 0xfff1df, 1.45);
+		interior.visible = false;
+		scene.add(interior);
 		const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 		resources.unshift(() => renderer.dispose());
 		renderer.toneMapping = T.NeutralToneMapping;
@@ -172,15 +193,37 @@ export async function viewport(
 		resources.push(() => controls.dispose());
 		controls.minDistance = size * 0.0005;
 		controls.maxDistance = size * 50;
+		const events = new AbortController();
+		resources.push(() => events.abort());
+		const options = { signal: events.signal };
+		let mode: Mode = "orbit";
+		let height = 1.6;
+		let initial: Pose | undefined;
+		let pose: Pose | undefined;
 		let pending = 0;
+		const input = movement(canvas, events.signal, () => !disposed && mode === "walk", draw);
+		function sync() {
+			if (!pose || mode !== "walk") return;
+			camera.position.copy(pose.position);
+			camera.rotation.set(pose.pitch, pose.yaw, 0, "YXZ");
+			camera.fov = Math.min(98, Math.max(67, T.MathUtils.radToDeg(2 * Math.atan(0.68 / camera.aspect))));
+			camera.updateProjectionMatrix();
+		}
 		function draw() {
 			if (disposed || pending) return;
-			pending = requestAnimationFrame(() => {
+			pending = requestAnimationFrame((time) => {
 				pending = 0;
-				camera.near = Math.max(
-					size * 0.0001,
-					center.clone().sub(camera.position).dot(camera.getWorldDirection(new T.Vector3())) - size,
-				);
+				if (mode === "walk" && pose) {
+					input.advance(pose, unit, time);
+					sync();
+				}
+				camera.near =
+					mode === "walk"
+						? 0.015 / unit
+						: Math.max(
+								size * 0.0001,
+								center.clone().sub(camera.position).dot(camera.getWorldDirection(new T.Vector3())) - size,
+							);
 				camera.far = Math.max(camera.near + size * 10, size * 100);
 				camera.updateProjectionMatrix();
 				renderer.render(scene, camera);
@@ -215,15 +258,91 @@ export async function viewport(
 			preset = undefined;
 		});
 		const source = cameras.find((item) => nameFor(item) === gltf.scene.userData.roamCamera) ?? cameras[0];
-		function view(mode: Preset) {
+		let ceilingVisible = false;
+		function visibility() {
+			for (const mesh of meshes.keys()) mesh.layers.enable(0);
+			for (const node of ceilings) {
+				if (ceilingVisible && mode !== "place") node.layers.enable(0);
+				else node.layers.disable(0);
+			}
+			for (const mesh of hidden) mesh.layers.disable(0);
+			if (selected && ![...meshes].some(([mesh, part]) => mesh.layers.isEnabled(0) && part.name === selected)) {
+				mark("");
+				select("");
+			}
+			renderer.shadowMap.needsUpdate = true;
+			draw();
+		}
+		let down: PointerEvent | undefined;
+		function switchMode(next: Mode) {
+			if (next === mode) return;
+			down = undefined;
+			input.stop();
+			mode = next;
+			controls.enabled = mode === "orbit";
+			interior.visible = mode === "walk";
+			grid.visible = mode !== "walk";
+			visibility();
+			onMode?.(next);
+		}
+		function spawnPose() {
+			if (!initial) {
+				const boxes: T.Box3[] = [];
+				const floors: T.Mesh[] = [];
+				const plan = new T.Box3();
+				for (const [mesh, { box }] of meshes) {
+					if (ceilings.has(mesh)) continue;
+					boxes.push(box);
+					plan.union(box);
+					if (box.min.y <= floor + 0.12 / unit && box.max.y >= floor - 0.12 / unit) floors.push(mesh);
+				}
+				const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 0.25 / unit);
+				initial = startingPose(plan.isEmpty() ? bounds : plan, boxes, floor, unit, height, (point) => {
+					ray.ray.origin.copy(point).y = floor + 0.125 / unit;
+					return floors.some((mesh) => ray.intersectObject(mesh, false).length > 0);
+				});
+			}
+			return { ...initial, position: initial.position.clone() };
+		}
+		function walk(eyeHeight: number) {
+			if (disposed) return;
+			if (Number.isFinite(eyeHeight) && eyeHeight > 0) height = eyeHeight;
+			pose ??= spawnPose();
+			pose.position.y = floor + height / unit;
+			preset = undefined;
+			switchMode("walk");
+			sync();
+			canvas.focus({ preventScroll: true });
+			draw();
+		}
+		function look(action: "up" | "level" | "reset") {
+			if (disposed) return;
+			if (action === "reset") pose = spawnPose();
+			else {
+				pose ??= spawnPose();
+				pose.pitch = action === "up" ? Math.PI / 2 : 0;
+			}
+			walk(height);
+		}
+		function place() {
+			if (disposed) return;
+			switchMode("place");
+			compose("top");
+		}
+		function view(angle: Preset) {
+			if (disposed) return;
+			switchMode("orbit");
+			compose(angle);
+		}
+		function compose(angle: Preset) {
 			if (disposed) return;
 			const box = new T.Box3();
 			for (const [mesh, part] of meshes)
-				if (mesh.layers.isEnabled(0) && (mode !== "focus" || !selected || part.name === selected))
+				if (mesh.layers.isEnabled(0) && (angle !== "focus" || !selected || part.name === selected))
 					box.union(part.box);
 			if (box.isEmpty()) box.copy(bounds);
-			preset = mode;
-			if (mode === "camera" && source) {
+			preset = angle;
+			if (angle === "camera" && source) {
 				camera.fov = source instanceof T.PerspectiveCamera ? source.fov : 3;
 				source.getWorldPosition(camera.position);
 				source.getWorldQuaternion(camera.quaternion);
@@ -237,11 +356,11 @@ export async function viewport(
 			} else {
 				camera.fov = 36;
 				const direction =
-					mode === "focus"
+					angle === "focus"
 						? camera.getWorldDirection(new T.Vector3()).negate()
-						: mode === "top"
+						: angle === "top"
 							? new T.Vector3(0, 1, 0.0001)
-							: mode === "front"
+							: angle === "front"
 								? new T.Vector3(0, 0, 1)
 								: new T.Vector3(0.85, 0.72, 1.2);
 				frame(camera, controls, box, direction, size);
@@ -253,26 +372,58 @@ export async function viewport(
 		function resize() {
 			if (disposed) return;
 			const width = Math.max(1, canvas.clientWidth),
-				height = Math.max(1, canvas.clientHeight);
+				pixelHeight = Math.max(1, canvas.clientHeight);
 			renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-			renderer.setSize(width, height, false);
-			camera.aspect = width / height;
+			renderer.setSize(width, pixelHeight, false);
+			camera.aspect = width / pixelHeight;
 			camera.updateProjectionMatrix();
-			if (preset) view(preset);
-			else draw();
+			if (preset) compose(preset);
+			else {
+				sync();
+				draw();
+			}
 		}
 		const observer = new ResizeObserver(resize);
 		observer.observe(canvas);
 		resources.push(() => observer.disconnect());
 		resize();
-		const events = new AbortController();
-		resources.push(() => events.abort());
-		const options = { signal: events.signal };
-		let down: PointerEvent | undefined;
+		let dragged = false;
+		let lastX = 0,
+			lastY = 0;
+		canvas.addEventListener(
+			"pointercancel",
+			(event) => {
+				if (down?.pointerId === event.pointerId) down = undefined;
+			},
+			options,
+		);
+		canvas.addEventListener(
+			"pointermove",
+			(event) => {
+				if (mode !== "walk" || !pose || !down || event.pointerId !== down.pointerId) return;
+				if (!dragged && Math.hypot(event.clientX - lastX, event.clientY - lastY) < 3) return;
+				dragged = true;
+				const scale = Math.PI / Math.max(300, Math.min(canvas.clientWidth, canvas.clientHeight));
+				turn(pose, (event.clientX - lastX) * scale, (event.clientY - lastY) * scale);
+				lastX = event.clientX;
+				lastY = event.clientY;
+				sync();
+				draw();
+			},
+			options,
+		);
 		canvas.addEventListener(
 			"pointerdown",
 			(event) => {
-				down = event.isPrimary && event.button === 0 ? event : undefined;
+				if (mode === "walk" && down) return;
+				down = (event.isPrimary || mode === "walk") && event.button === 0 ? event : undefined;
+				dragged = false;
+				if (down && mode !== "orbit") {
+					canvas.focus({ preventScroll: true });
+					canvas.setPointerCapture(event.pointerId);
+					lastX = event.clientX;
+					lastY = event.clientY;
+				}
 			},
 			options,
 		);
@@ -280,13 +431,9 @@ export async function viewport(
 			"pointerup",
 			(event) => {
 				const start = down;
+				if (!start || start.pointerId !== event.pointerId) return;
 				down = undefined;
-				if (
-					!start ||
-					start.pointerId !== event.pointerId ||
-					Math.hypot(start.clientX - event.clientX, start.clientY - event.clientY) > 4
-				)
-					return;
+				if (dragged || Math.hypot(start.clientX - event.clientX, start.clientY - event.clientY) > 4) return;
 				const rect = canvas.getBoundingClientRect();
 				const point = new T.Vector2(
 					(2 * (event.clientX - rect.left)) / rect.width - 1,
@@ -295,6 +442,16 @@ export async function viewport(
 				const ray = new T.Raycaster();
 				camera.updateMatrixWorld();
 				ray.setFromCamera(point, camera);
+				if (mode === "place") {
+					const position = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -floor), new T.Vector3());
+					if (position) {
+						pose ??= spawnPose();
+						pose.position.copy(position);
+						pose.pitch = 0;
+						walk(height);
+					}
+					return;
+				}
 				const hit = ray.intersectObjects<T.Mesh>([...meshes.keys()], false)[0];
 				mark(hit ? (meshes.get(hit.object)?.name ?? "") : "");
 				select(selected);
@@ -304,7 +461,7 @@ export async function viewport(
 		canvas.addEventListener(
 			"dblclick",
 			() => {
-				if (selected) view("focus");
+				if (mode === "orbit" && selected) view("focus");
 			},
 			options,
 		);
@@ -320,6 +477,18 @@ export async function viewport(
 		return {
 			dispose,
 			view,
+			scenes,
+			sceneName,
+			hasCeiling: ceilings.size > 0,
+			walk,
+			place,
+			look,
+			move: input.move,
+			ceiling(visible: boolean) {
+				if (disposed) return;
+				ceilingVisible = visible;
+				visibility();
+			},
 			hasCamera: !!source,
 			count: new Set([...meshes.values()].map((part) => part.name)).size,
 			camera(): Camera {
@@ -332,15 +501,13 @@ export async function viewport(
 			},
 			hide() {
 				if (!selected || disposed) return;
-				for (const [mesh, part] of meshes) if (part.name === selected) mesh.layers.disable(0);
-				renderer.shadowMap.needsUpdate = true;
-				mark("");
-				select("");
+				for (const [mesh, part] of meshes) if (part.name === selected) hidden.add(mesh);
+				visibility();
 			},
 			showAll() {
-				for (const mesh of meshes.keys()) mesh.layers.enable(0);
-				renderer.shadowMap.needsUpdate = true;
-				draw();
+				if (disposed) return;
+				hidden.clear();
+				visibility();
 			},
 		};
 	} catch (error) {

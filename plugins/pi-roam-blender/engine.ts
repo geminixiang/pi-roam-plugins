@@ -5,12 +5,13 @@ import { createInterface } from "node:readline";
 import type { Camera } from "./contract.ts";
 
 const blenderScript = String.raw`
-import bpy, json, math, os, struct, sys
-from mathutils import Quaternion
+import bpy, json, math, os, re, struct, sys
+from mathutils import Quaternion, Vector
 
 source, filename, payload = sys.argv[sys.argv.index('--') + 1:]
 path = os.path.abspath(filename)
-camera = json.loads(payload)
+options = json.loads(payload)
+camera = options['camera']
 
 def progress(percent):
     print('ROAM_PROGRESS', percent, flush=True)
@@ -18,6 +19,8 @@ def progress(percent):
 progress(5)
 if 'FINISHED' not in bpy.ops.wm.open_mainfile(filepath=source, load_ui=False, use_scripts=False):
     raise RuntimeError('Cannot open blend')
+if 'sceneName' in options:
+    bpy.context.window.scene = bpy.data.scenes[options['sceneName']]
 s = bpy.context.scene
 r = s.render
 r.use_compositing = False
@@ -29,7 +32,55 @@ r.filepath = os.getcwd() + os.sep
 s.use_nodes = False
 progress(20)
 
+ceiling = re.compile(r'天花|吊頂|吊顶|天井板|ceilings?(?![a-z])', re.I)
+annotation = re.compile(r'圖例|图例|標註|标注|標注|註解|注释|文字|尺寸|說明|说明|legend|annotat|label|dimension|reference|guide|text', re.I)
+floor = re.compile(r'地板|地坪|地面|樓板|楼板|floor(?![a-z])|ground(?![a-z])', re.I)
+
+def hidden_ceilings(collection, overhead=False):
+    if annotation.search(collection.name):
+        return
+    overhead = overhead or ceiling.search(collection.name)
+    for obj in collection.objects:
+        if obj.type != 'MESH' or annotation.search(obj.name):
+            continue
+        if (overhead or ceiling.search(obj.name)) and not obj.visible_get():
+            yield obj
+    for child in collection.children:
+        yield from hidden_ceilings(child, overhead)
+
+def reveal_ceilings():
+    objects = set(hidden_ceilings(s.collection))
+    if objects:
+        layer = bpy.context.view_layer
+        for obj in objects:
+            if obj.name not in s.collection.objects:
+                s.collection.objects.link(obj)
+            obj.hide_viewport = False
+            obj.hide_render = False
+        layer.update()
+        for obj in objects:
+            obj.hide_set(False, view_layer=layer)
+        layer.update()
+    return {obj.name for obj in objects}
+
+def floor_height():
+    largest = 0
+    height = 0
+    for obj in s.objects:
+        if obj.type != 'MESH' or not obj.visible_get():
+            continue
+        if not floor.search(obj.name) and not any(floor.search(c.name) for c in obj.users_collection):
+            continue
+        x,y,z = zip(*(obj.matrix_world @ Vector(point) for point in obj.bound_box))
+        width, depth = max(x)-min(x), max(y)-min(y)
+        if width * depth > largest and max(z)-min(z) < min(width, depth):
+            largest = width * depth
+            height = max(z)
+    return height
+
 def preview():
+    height = floor_height()
+    ceilings = reveal_ceilings()
     result = bpy.ops.export_scene.gltf(filepath=path, check_existing=False, export_format='GLB',
         use_active_scene=True, use_visible=True, export_cameras=True, export_lights=True,
         export_apply=True, export_yup=True, export_animations=False, export_current_frame=True,
@@ -48,8 +99,13 @@ def preview():
         for node in gltf.get('nodes', []):
             if 'name' in node:
                 node.setdefault('extras', {})['roamName'] = node['name']
+                if node['name'] in ceilings:
+                    node['extras']['roamCeiling'] = True
+        extras = gltf['scenes'][gltf.get('scene', 0)].setdefault('extras', {})
+        extras.update(roamScenes=list(bpy.data.scenes.keys()), roamScene=s.name,
+            roamFloor=height, roamUnit=s.unit_settings.scale_length)
         if s.camera:
-            gltf['scenes'][gltf.get('scene', 0)].setdefault('extras', {})['roamCamera'] = s.camera.name
+            extras['roamCamera'] = s.camera.name
         data = json.dumps(gltf, ensure_ascii=False, separators=(',', ':'), allow_nan=False).encode()
         data += b' ' * (-len(data) % 4)
         binary = f.read()
@@ -61,6 +117,8 @@ def preview():
 
 def still():
     if camera:
+        if options.get('ceiling'):
+            reveal_ceilings()
         lens = bpy.data.cameras.new('Roam')
         obj = bpy.data.objects.new('Roam', lens)
         s.collection.objects.link(obj)
@@ -114,12 +172,14 @@ type Options = {
 	source: string;
 	output: string;
 	camera?: Camera;
+	sceneName?: string;
+	ceiling?: boolean;
 	signal: AbortSignal;
 	progress: (percent: number) => void;
 };
 
 function cameraPayload(camera?: Camera) {
-	if (camera === undefined) return "null";
+	if (camera === undefined) return null;
 	const { position, quaternion, aspect, fov } = camera;
 	if (
 		!Array.isArray(position) ||
@@ -135,7 +195,7 @@ function cameraPayload(camera?: Camera) {
 		fov > 170
 	)
 		throw new Error("Invalid viewport camera");
-	return JSON.stringify({ position, quaternion, aspect, fov });
+	return { position, quaternion, aspect, fov };
 }
 
 function execute({ binary, source, signal, progress }: Options, cwd: string, filename: string, payload: string) {
@@ -207,7 +267,10 @@ export async function runBlender(options: Options): Promise<void> {
 	const extension = extname(output);
 	if (!isAbsolute(source) || !isAbsolute(output) || ![".glb", ".png"].includes(extension))
 		throw new Error("Expected absolute paths and GLB or PNG output");
-	const payload = cameraPayload(camera);
+	const { sceneName, ceiling } = options;
+	if (sceneName !== undefined && (typeof sceneName !== "string" || !sceneName || sceneName.includes("\0")))
+		throw new Error("Invalid scene name");
+	const payload = JSON.stringify({ camera: cameraPayload(camera), sceneName, ceiling });
 	const cwd = await mkdtemp(join(dirname(output), ".blender-"));
 	try {
 		const filename = "result" + extension;

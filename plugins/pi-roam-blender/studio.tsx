@@ -5,6 +5,8 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Studio, chunk, type Scene, type Camera } from "./contract.ts";
 import { viewport } from "./viewport.ts";
 import css from "./studio.module.css";
+import { Navigation } from "./navigation.tsx";
+import type { Mode } from "./walk.ts";
 const fields = ["progress"] as const;
 type Viewer = Awaited<ReturnType<typeof viewport>>;
 export function StudioPane({ session }: SidePartProps<undefined>) {
@@ -25,8 +27,19 @@ async function build(
 	scene: Scene,
 	kind: "preview" | "render",
 	camera?: Camera,
+	sceneName?: string,
+	ceiling?: boolean,
 ) {
-	const reply = await held.plain.build({ scene, kind, ...(camera ? { camera } : {}) }, ctx);
+	const reply = await held.plain.buildScene(
+		{
+			scene,
+			kind,
+			...(sceneName ? { sceneName } : {}),
+			...(camera ? { ceiling: !!ceiling } : {}),
+			...(camera ? { camera } : {}),
+		},
+		ctx,
+	);
 	if (reply.error) return reply.error;
 	const out = new Uint8Array(reply.size);
 	for (let offset = 0; offset < reply.size; offset += chunk) {
@@ -48,6 +61,9 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 	const [model, setModel] = useState<ArrayBuffer>();
 	const [viewer, setViewer] = useState<Viewer>();
 	const [selected, select] = useState("");
+	const [mode, setMode] = useState<Mode>("orbit");
+	const [height, setHeight] = useState(1.6);
+	const [ceiling, setCeiling] = useState(false);
 	const [hidden, hide] = useState(false);
 
 	const [url, setUrl] = useState("");
@@ -55,6 +71,7 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 	const [note, say] = useState("");
 	const [job, setJob] = useState("");
 	const [reload, refresh] = useState(0);
+	const reloadFile = useRef("");
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const { list, file } = held.plain;
 	const latest = useRef(held);
@@ -63,6 +80,8 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 	}, [held]);
 	const progress = held.data.progress;
 	function reset() {
+		setMode("orbit");
+		setCeiling(false);
 		setModel(undefined);
 		setUrl("");
 		setViewer(undefined);
@@ -80,9 +99,11 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 				const { files: next, error: problem } = r.value;
 				setFiles(next);
 				say(problem || (!next.length ? "資料夾內沒有 .blend 檔案。" : ""));
-				pick((old) => (reload ? next.find((f) => f.name === old?.name) : undefined) ?? next[0]);
-				if (path && next[0]) {
-					const selectedScene = next[0];
+				const selectedScene =
+					path || !reload || !reloadFile.current ? next[0] : next.find((f) => f.name === reloadFile.current);
+				pick(selectedScene);
+				if (!selectedScene && next.length) say("原檔已移動，請重新選擇檔案。");
+				if ((path || reloadFile.current) && selectedScene) {
 					setJob("匯出預覽");
 					void actions.current
 						.overlap((ctx) => build(latest.current, withAbortSignal(ctrl.signal, ctx), selectedScene, "preview"))
@@ -112,6 +133,7 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 				say("");
 			},
 			ctrl.signal,
+			setMode,
 		)
 			.then((v) => {
 				if (!ctrl.signal.aborted) setViewer(v);
@@ -131,29 +153,36 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 		},
 		[url],
 	);
-	async function start(kind: "preview" | "render", useView = false) {
+	async function start(kind: "preview" | "render", useView = false, sceneName = viewer?.sceneName) {
 		if (!scene || pending) return;
 		const camera = useView ? viewer?.camera() : undefined;
 		if (useView && !camera) return;
-		if (kind === "preview") reset();
+		if (kind === "preview" && !viewer) reset();
 		say("");
 		setJob(kind === "preview" ? "匯出預覽" : "Cycles 渲染");
-		const r = await action.run((ctx) => build(held, ctx, scene, kind, camera));
+		const r = await action.run((ctx) => build(held, ctx, scene, kind, camera, sceneName, ceiling));
 		setJob("");
 		if (r.kind !== "done") return;
 		if (typeof r.value === "string") {
 			say(r.value);
 			return;
 		}
-		if (kind === "preview") setModel(r.value);
-		else {
+		if (kind === "preview") {
+			reset();
+			setModel(r.value);
+		} else {
 			setUrl(URL.createObjectURL(new Blob([r.value], { type: "image/png" })));
 			show(true);
 		}
 	}
 	async function share() {
 		if (!viewer || !scene) return;
-		const r = await action.run((ctx) => held.plain.share({ scene, name: selected, camera: viewer.camera() }, ctx));
+		const r = await action.run((ctx) =>
+			held.plain.shareScene(
+				{ scene, name: selected, camera: viewer.camera(), sceneName: viewer.sceneName, ceiling },
+				ctx,
+			),
+		);
 		if (r.kind === "done") say("已提供給這個對話的 Agent，可請它讀取選取項目。");
 	}
 	return (
@@ -164,7 +193,7 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 					<span className={css.name}>{scene?.name}</span>
 				) : (
 					<select
-						aria-label="場景"
+						aria-label="Blender 檔案"
 						disabled={pending || !files.length}
 						value={scene?.name ?? ""}
 						onChange={(e) => {
@@ -172,6 +201,7 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 							pick(files.find((f) => f.name === e.target.value));
 						}}
 					>
+						{!scene && <option value="">選擇檔案</option>}
 						{files.map((f) => (
 							<option value={f.name} key={f.name}>
 								{f.name}
@@ -185,6 +215,7 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 					title="重新整理場景"
 					disabled={pending}
 					onClick={() => {
+						reloadFile.current = scene?.name ?? "";
 						reset();
 						refresh((n) => n + 1);
 					}}
@@ -197,33 +228,39 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 					</button>
 				)}
 			</div>
+			{viewer && !still && viewer.scenes.length > 1 && (
+				<label className={css.scenes}>
+					場景
+					<select
+						aria-label="切換場景"
+						disabled={pending}
+						value={viewer.sceneName}
+						onChange={(e) => start("preview", false, e.currentTarget.value)}
+					>
+						{viewer.scenes.map((n) => (
+							<option key={n} value={n}>
+								{n}
+							</option>
+						))}
+					</select>
+				</label>
+			)}
 			<div className={css.stage}>
-				<canvas ref={canvas} aria-label="Blender 3D 預覽" />
+				<canvas tabIndex={0} ref={canvas} aria-label="Blender 3D 預覽" />
 				{still && url ? (
 					<img alt="Cycles 渲染結果" src={url} />
 				) : viewer ? (
 					<>
-						<div className={css.views}>
-							{(
-								[
-									["home", "全景"],
-									["top", "俯視"],
-									["front", "正面"],
-									["camera", "相機構圖"],
-								] as const
-							).map(([mode, text]) =>
-								mode === "camera" && !viewer.hasCamera ? null : (
-									<button type="button" key={mode} onClick={() => viewer.view(mode)}>
-										{text}
-									</button>
-								),
-							)}
-						</div>
-						<div className={css.hint}>
-							{hidden
-								? "僅預覽隱藏 · 渲染仍含原物件"
-								: `${viewer.count} 個物件 · 拖曳旋轉 · 右鍵平移 · 滾輪縮放`}
-						</div>
+						<Navigation
+							viewer={viewer}
+							mode={mode}
+							ceiling={ceiling}
+							setCeiling={setCeiling}
+							height={height}
+							setHeight={setHeight}
+							hidden={hidden}
+							focus={() => canvas.current?.focus({ preventScroll: true })}
+						/>
 					</>
 				) : (
 					<div className={css.center}>
@@ -269,7 +306,14 @@ function Panel({ held, path }: { path?: string; held: Held<typeof Studio, typeof
 						<span className={css.name}>{selected || "點選物件"}</span>
 						{selected && (
 							<>
-								<button type="button" onClick={() => viewer.view("focus")}>
+								<button
+									type="button"
+									onClick={() => {
+										viewer.ceiling(false);
+										setCeiling(false);
+										viewer.view("focus");
+									}}
+								>
 									聚焦
 								</button>
 								<button
