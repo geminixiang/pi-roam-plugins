@@ -1,3 +1,4 @@
+import { glazing } from "./glazing.ts";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
@@ -165,6 +166,8 @@ export async function viewport(
 			if (!(node instanceof T.Mesh)) return;
 			for (const material of [node.material].flat()) material.side = T.DoubleSide;
 			node.castShadow = true;
+			const restoreGlass = glazing(node);
+			if (restoreGlass) resources.push(restoreGlass);
 			node.receiveShadow = true;
 			const source = node instanceof T.InstancedMesh || node instanceof T.SkinnedMesh ? node : node.geometry;
 			if (!source.boundingBox) source.computeBoundingBox();

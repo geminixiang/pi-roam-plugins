@@ -110,6 +110,9 @@ s.collection.children.link(ceiling)
 for name in ['Panel', '圖例', 'Annotation']:
     obj=base.copy()
     obj.name=name
+    obj['glazing']='frost'
+    obj['preview_alpha']=0.47
+    obj['private_note']='must_not_export'
     obj.location.z=300
     ceiling.objects.link(obj)
 ceiling.hide_render=True
@@ -163,6 +166,9 @@ test("real Blender preserves units and isolates hidden ceiling meshes per scene"
 	assert.equal(room.nodes.length, 2);
 	const panel = room.nodes.find((node: { name: string }) => node.name === "Panel");
 	assert.equal(panel.extras.roamCeiling, true);
+	assert.equal(panel.extras.roamGlazing, "frost");
+	assert.ok(Math.abs(panel.extras.roamAlpha - 0.47) < 1e-6);
+	assert.doesNotMatch(JSON.stringify(room), /must_not_export|private_note/);
 	assert.equal(panel.translation[1], 300);
 	const other = await preview("Alternative");
 	assert.equal(other.nodes.length, 1);

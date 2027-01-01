@@ -1,5 +1,9 @@
 # Blender
 
+## [0.2.1]
+
+- Preview explicitly marked window panes with per-object opacity without changing the source or Cycles materials.
+
 ## [0.2.0]
 
 - Walk through an interior, place the camera on a floor plan, look up, switch scenes and reveal supported ceilings. Refresh rebuilds the same file.

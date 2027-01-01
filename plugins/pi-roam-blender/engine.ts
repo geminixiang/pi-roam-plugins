@@ -99,6 +99,14 @@ def preview():
         for node in gltf.get('nodes', []):
             if 'name' in node:
                 node.setdefault('extras', {})['roamName'] = node['name']
+                obj = s.objects.get(node['name'])
+                if obj is not None and obj.type == 'MESH':
+                    glazing_kind = obj.get('glazing')
+                    if isinstance(glazing_kind, str) and glazing_kind in ('clear','frost','pattern','tint'):
+                        node['extras']['roamGlazing'] = glazing_kind
+                        alpha = obj.get('preview_alpha')
+                        if type(alpha) in (int, float) and 0 <= alpha <= 1:
+                            node['extras']['roamAlpha'] = alpha
                 if node['name'] in ceilings:
                     node['extras']['roamCeiling'] = True
         extras = gltf['scenes'][gltf.get('scene', 0)].setdefault('extras', {})

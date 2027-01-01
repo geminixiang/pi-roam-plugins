@@ -14,6 +14,10 @@ Use WASD or arrow keys with the canvas focused, or hold the on-screen arrows. Ad
 
 For multi-scene files use **切換場景**. The preview includes hidden ceiling meshes recognized by object or collection names (e.g. `Ceiling` or `天花板`), excluding annotation-like names. Walking reveals those extras, while orbit presets hide them. Ceilings already visible in the file stay visible. The switch does not generate missing geometry. The viewport uses fill light indoors; a Cycles render uses the original lighting and can be darker.
 
+## Window glass
+
+For glass shaders that cannot be exported to glTF, set the **object** property `glazing` on separate pane meshes to `clear`, `frost`, `pattern` or `tint`. Optionally set `preview_alpha` to opacity from 0 (transparent) to 1 (opaque). Refresh the file to see the change. These hints affect every material slot on that mesh, not other objects sharing its material. The preview uses translucent color and roughness, not optical refraction, actual frost or a patterned texture. Cycles still renders the original Blender shaders.
+
 ## Rendering
 
 **渲染目前視角** sends the viewport camera and the ceiling reveal setting to Blender. **場景相機渲染** uses the scene's original active camera, including orthographic projection. Download the PNG before closing the tab. This version renders CPU Cycles stills (8 samples, 960 px on the long side), not animations or final-quality composites. One build per session, five minutes per job, 128 MiB per output. No resume on restart. Blender runs on the Pi server, not the browser or a remote session machine.
