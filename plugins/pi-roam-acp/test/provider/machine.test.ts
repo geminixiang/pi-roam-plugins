@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { it } from "node:test";
 import { sessionRequest } from "../../acp/chat-client.ts";
-import { commandOf, machinePipe } from "../../acp/machine.ts";
+import { commandOf, machinePipe, customCommand } from "../../acp/machine.ts";
 import { modeOf } from "../../provider/server.ts";
 import { sessionScope } from "../../provider/worker.ts";
 import { ALLOW_ALL, remoteMode, NEVER_ASK } from "../../provider/contract.ts";
@@ -91,4 +91,29 @@ it("disables Claude bypass at startup and gives other adapters no Claude configu
 	});
 	for (const agent of ["codex", "antigravity"] as const)
 		assert.deepEqual(sessionRequest("/project", agent), { cwd: "/project", mcpServers: [] });
+});
+
+it("starts custom ACP in the selected folder with literal arguments and no relative executable lookup", async (t) => {
+	const home = await mkdtemp(path.join(tmpdir(), "custom acp-"));
+	t.after(() => rm(home, { recursive: true, force: true }));
+	const work = path.join(home, "folder with spaces");
+	await mkdir(work);
+	const bin = path.join(home, ".local/bin");
+	await mkdir(bin, { recursive: true });
+	const command = "example-agent";
+	await writeFile(path.join(bin, command), '#!/bin/sh\nprintf "%s\\n" "$PWD" "$@"\n', { mode: 0o700 });
+	await writeFile(path.join(work, command), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
+	const args = ["--acp", "a b", "$(false)", '"quote"', "*.ts", "; echo wrong"];
+	const run = (name: string) => {
+		const [file, ...argv] = customCommand({ command: name, args }, work);
+		return execFileSync(file, argv, {
+			cwd: work,
+			env: { HOME: home, PATH: ".:/bin:/usr/bin", SHELL: "/bin/false" },
+			encoding: "utf8",
+		})
+			.trim()
+			.split("\n");
+	};
+	for (const name of [command, path.join(bin, command)]) assert.deepEqual(run(name), [work, ...args]);
+	assert.throws(() => run("./example-agent"), /absolute/);
 });

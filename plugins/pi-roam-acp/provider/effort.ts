@@ -9,7 +9,12 @@ function canonical(value: string): string {
 	return id;
 }
 
-export function modelsOf({ agent, models, efforts }: Pick<AgentSetup, "agent" | "models" | "efforts">): Model<Api>[] {
+export function modelsOf({
+	agent,
+	models,
+	efforts,
+	images = true,
+}: Pick<AgentSetup, "models" | "efforts"> & { agent: string; images?: boolean }): Model<Api>[] {
 	const values = efforts.map(({ value }) => value);
 	const pairs = THINKING_LEVELS.map(
 		(level) =>
@@ -28,7 +33,7 @@ export function modelsOf({ agent, models, efforts }: Pick<AgentSetup, "agent" | 
 		api: ACP_API,
 		provider: providerTypeOf(agent),
 		baseUrl: "http://localhost",
-		input: ["text", "image"],
+		input: images ? ["text", "image"] : ["text"],
 		maxTokens: 64_000,
 		contextWindow: size ?? 1_000_000,
 		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },

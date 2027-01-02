@@ -2,6 +2,7 @@ import {
 	client,
 	type ClientConnection,
 	type NewSessionRequest,
+	PROTOCOL_VERSION,
 	type AgentCapabilities,
 	methods,
 	ndJsonStream,
@@ -9,8 +10,9 @@ import {
 	type RequestPermissionResponse,
 	type SessionUpdate,
 } from "@agentclientprotocol/sdk/unstable";
-import { optionsOf, wordsOf } from "./protocol-parse.ts";
-import type { AgentName, Option } from "./types.ts";
+import type { ClientServices } from "./client-services.ts";
+import { sessionOptions, type SessionOption, wordsOf } from "./protocol-parse.ts";
+import type { AgentName } from "./types.ts";
 
 export type Pipe = {
 	readonly input: WritableStream<Uint8Array>;
@@ -21,6 +23,8 @@ export type Pipe = {
 };
 
 type Host = {
+	client?: (() => ClientServices) | undefined;
+	prompting(): boolean;
 	open(): Promise<Pipe>;
 	folder: string;
 	agent?: AgentName | undefined;
@@ -28,13 +32,14 @@ type Host = {
 	onRestoreFailure: "fail" | "new";
 	update(update: SessionUpdate): void;
 	ask(request: RequestPermissionRequest): Promise<RequestPermissionResponse>;
-	ready(session: { id: string; restored: boolean; images: boolean; options: Option[] }): void;
+	ready(session: { id: string; restored: boolean; images: boolean; options: SessionOption[] }): void;
 };
 
 export class AcpSession {
 	readonly #host: Host;
 	#known: string | undefined;
 	#pipe: Pipe | undefined;
+	#services: ClientServices | undefined;
 	#connection: ClientConnection | undefined;
 	#starting: Promise<ClientConnection> | undefined;
 	#ready = false;
@@ -80,6 +85,8 @@ export class AcpSession {
 		this.#generation++;
 		this.#ready = false;
 		this.#starting = undefined;
+		this.#services?.close();
+		this.#services = undefined;
 		this.#connection?.close();
 		this.#connection = undefined;
 		this.#pipe?.close();
@@ -95,7 +102,7 @@ export class AcpSession {
 		}
 		this.#pipe = pipe;
 		const active = (id: string) => this.#pipe === pipe && this.#ready && this.#known === id;
-		const connection = client({ name: "pi-roam-acp" })
+		const app = client({ name: "pi-roam-acp" })
 			.onNotification(methods.client.session.update, ({ params }) => {
 				if (active(params.sessionId)) host.update(params.update);
 			})
@@ -103,24 +110,58 @@ export class AcpSession {
 				active(params.sessionId)
 					? host.ask(params)
 					: Promise.resolve<RequestPermissionResponse>({ outcome: { outcome: "cancelled" } }),
-			)
-			.connect(ndJsonStream(pipe.input, pipe.output));
+			);
+		const services = host.client?.();
+		this.#services = services;
+		if (services) {
+			const access = (id: string) => {
+				if (this.#services !== services || !active(id) || !host.prompting())
+					throw new Error("No active ACP prompt for this session.");
+				return services;
+			};
+			const { fs, terminal } = methods.client;
+			app.onRequest(fs.readTextFile, ({ params, signal }) => access(params.sessionId).readTextFile(params, signal))
+				.onRequest(fs.writeTextFile, ({ params, signal }) => access(params.sessionId).writeTextFile(params, signal))
+				.onRequest(terminal.create, ({ params, signal }) => access(params.sessionId).createTerminal(params, signal))
+				.onRequest(terminal.output, ({ params, signal }) => access(params.sessionId).terminalOutput(params, signal))
+				.onRequest(terminal.kill, ({ params, signal }) => access(params.sessionId).killTerminal(params, signal))
+				.onRequest(terminal.release, ({ params, signal }) =>
+					access(params.sessionId).releaseTerminal(params, signal),
+				)
+				.onRequest(terminal.waitForExit, ({ params, signal }) =>
+					access(params.sessionId).waitForTerminalExit(params, signal),
+				);
+		}
+		const connection = app.connect(ndJsonStream(pipe.input, pipe.output));
+		if (services)
+			connection.signal.addEventListener(
+				"abort",
+				() => {
+					if (this.#services === services) {
+						services.close();
+						this.#services = undefined;
+					}
+				},
+				{ once: true },
+			);
 		this.#connection = connection;
 		void pipe.ended.catch(() => {}).then(() => connection.close());
-		const { agentCapabilities } = await connection.agent.request(methods.agent.initialize, {
-			protocolVersion: 1,
-
-			clientCapabilities: { fs: { readTextFile: false, writeTextFile: false }, terminal: false },
+		const { protocolVersion, agentCapabilities } = await connection.agent.request(methods.agent.initialize, {
+			protocolVersion: PROTOCOL_VERSION,
+			clientCapabilities: { fs: { readTextFile: !!services, writeTextFile: !!services }, terminal: !!services },
 		});
+		if (protocolVersion !== PROTOCOL_VERSION)
+			throw new Error(`Unsupported ACP protocol version ${protocolVersion}; expected ${PROTOCOL_VERSION}.`);
 		const session = await establish(connection, host, this.#known, agentCapabilities);
 		connection.signal.throwIfAborted();
 		this.#known = session.sessionId;
+		services?.bind(session.sessionId);
 		this.#ready = true;
 		host.ready({
 			id: session.sessionId,
 			restored: session.restored,
 			images: agentCapabilities?.promptCapabilities?.image === true,
-			options: optionsOf(session.configOptions),
+			options: session.options,
 		});
 		return connection;
 	}
@@ -152,8 +193,8 @@ async function establish(
 		]) {
 			if (!method) continue;
 			try {
-				const { configOptions } = await agent.request(method, { ...at, sessionId: known });
-				return { sessionId: known, configOptions, restored: true };
+				const response = await agent.request(method, { ...at, sessionId: known });
+				return { sessionId: known, options: sessionOptions(response), restored: true };
 			} catch (error) {
 				connection.signal.throwIfAborted();
 				reason = wordsOf(error, "");
@@ -161,6 +202,8 @@ async function establish(
 		}
 		if (host.onRestoreFailure === "fail") throw new Error(`Could not restore ACP session ${known}: ${reason}`);
 	}
-	const { sessionId, configOptions } = await agent.request(methods.agent.session.new, at);
-	return { sessionId, configOptions, restored: false };
+	const response = await agent.request(methods.agent.session.new, at);
+	if (typeof response?.sessionId !== "string" || !response.sessionId)
+		throw new Error("The ACP agent returned no session ID.");
+	return { sessionId: response.sessionId, options: sessionOptions(response), restored: false };
 }

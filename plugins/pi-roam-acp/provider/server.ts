@@ -1,3 +1,5 @@
+import { customDefinition } from "./custom-server.ts";
+import { CustomPermissionRequest } from "./custom-permission.ts";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -123,7 +125,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): 
 			},
 		};
 	});
-	serveRequestTypes(self, [PermissionRequest]);
+	serveRequestTypes(self, [PermissionRequest, CustomPermissionRequest]);
 	thingServer(host, CodingAgentKind, {
 		implement: ({ thing, workspace, caller, self: object }) => {
 			const store = object.get(AgentStore, {});
@@ -220,6 +222,7 @@ export function serveAgents(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): 
 		},
 	});
 	self.contribute(ModelDefinitions, [
+		customDefinition,
 		{
 			kind: CodingAgentKind.name,
 			definition: async (provider, model, ctx) => {

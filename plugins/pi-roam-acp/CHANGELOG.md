@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.9.0]
+
+- Add owner-configured local stdio providers, legacy model and mode discovery, file and terminal callbacks, and YOLO by default for new local providers.
+
 ## [0.8.0]
 
 - Delegate exclusively through native Subagents. ACP is a filtered view of the same conversations. Old standalone chats remain readable; their executor and tools are retired.

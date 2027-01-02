@@ -1,8 +1,20 @@
 # ACP agents
 
-Claude Code, Codex and Antigravity in the model picker of [Pi Roam](https://pi.dev/roam)'s own chat, over the [Agent Client Protocol](https://agentclientprotocol.com) (ACP).
+Use local [ACP v1 stdio](https://agentclientprotocol.com/protocol/v1/transports) agents in [Pi Roam](https://pi.dev/roam) chat and native subagents. Claude Code, Codex and Antigravity also have built-in launchers.
 
-## Set up
+## Add a local ACP agent
+
+1. Install and sign in to a trusted agent or adapter on **This device** (the Pi host). It must speak newline-delimited ACP v1 JSON-RPC on stdin/stdout, not an interactive terminal UI.
+2. In a new chat, choose **+ Custom ACP agent** below the composer. The Pi owner enters a name, an executable and its arguments, **one argument per line**. For example, for `opencode acp` enter `OpenCode`, `opencode`, then `acp`. For a CLI with an ACP switch, enter the executable separately from `--acp`. Check the installed CLI’s help for the exact command. No quotes, shell expressions or credentials. These fields are stored, not secret; validation cannot identify every secret.
+3. Adding the provider starts it in a temporary directory for discovery. Select a folder and choose a model. If the agent has no model list, choose **default**. Each provider can be refreshed or configured separately.
+
+**New local providers default to YOLO.** Pi selects a recognized native full-access mode if offered and approves ACP permission requests automatically, preferring a one-time grant. Without an allow option, Pi cannot grant the request. YOLO does not override a CLI’s own policy or sign it in. Only add programs you trust and restrict access to trusted workspaces: a person who can steer a session with provider and machine access can cause local commands to run. This is not a sandbox. Switch the provider to **Ask for permission** to handle ACP requests through Pi's native approval cards instead. A changed mode applies to the next turn, not an action already in flight. Refresh and restart preserve the saved choice.
+
+Custom providers on local YOLO turns offer ACP text-file and terminal callbacks bound to that running session. File callbacks accept absolute workspace paths to ordinary files in existing directories, up to 1 MiB. A terminal starts in the workspace, but its commands have the host account's rights. At most 16 terminals per session, each with a bounded output tail (up to 1 MiB and explicit truncation metadata). Custom Ask mode does not advertise those callbacks. Agents may also have their own tools independent of these callbacks.
+
+Compatibility is negotiated, not inferred from a product name. The client handles classic model and mode lists and current select-style config options, streaming, permission requests, cancellation, optional image prompts and advertised resume/load. It does not provide agent-specific login screens, arbitrary config widgets, elicitation, MCP passthrough, HTTP-only transports or ACP v2 preview. Configure MCP servers in the external agent. Custom commands are local POSIX only: remote selections fail rather than silently using this computer. OpenCode 1.19.6 was exercised against a local test model, not a paid account.
+
+## Built-in launchers
 
 1. Install the agent you want on each machine where you want to run it, and sign in there: `claude`, `codex` or `agy`.
 2. Install [pi-roam-plugins](../../README.md#install). Needs Pi Roam 1.12 or newer.
@@ -70,4 +82,4 @@ See [Develop](../../README.md#develop) for setup.
 
 Use Pi’s native Subagents for all delegation, including Claude Code, Codex and Antigravity. Choose the ACP provider and model available in the session, and keep the intended machine and folder. Send follow-ups to the same subagent. The standalone start, send, wait, answer and stop tools have been removed.
 
-**Subagents** covers all native helpers. **ACP** filters the same conversations by their current model’s visible ACP provider, not their names. It is a subset, not an extra count. **Background tasks** still shows shell jobs. Each chip counts active work first, otherwise unarchived entries. Open an ACP row for the native conversation, approvals and Stop. Archiving or restoring from either list affects the same conversation. Only ACP rows are affected by Archive all in the ACP filter. A model change or loss of provider visibility can remove a row from the filter without removing its conversation.
+**Subagents** covers all native helpers. **ACP** filters the same conversations by their current model’s visible built-in or custom ACP provider, not their names. It is a subset, not an extra count. **Background tasks** still shows shell jobs. Each chip counts active work first, otherwise unarchived entries. Open an ACP row for the native conversation, approvals and Stop. Archiving or restoring from either list affects the same conversation. Only ACP rows are affected by Archive all in the ACP filter. A model change or loss of provider visibility can remove a row from the filter without removing its conversation.

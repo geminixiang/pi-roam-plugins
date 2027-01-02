@@ -22,7 +22,16 @@ const Choice = obj({ value: str(), name: str() });
 
 export const ALLOW_ALL = "allow-all";
 
-export const NEVER_ASK: readonly string[] = [ALLOW_ALL, "bypassPermissions", "agent-full-access", "yolo"];
+export const NEVER_ASK: readonly string[] = [
+	ALLOW_ALL,
+	"bypassPermissions",
+	"agent-full-access",
+	"yolo",
+	"never-ask",
+	"full-access",
+	"bypass-permissions",
+	"auto-approve",
+];
 
 export const DEFAULT_MODE: Readonly<Record<AgentName, string>> = {
 	claude: "default",
@@ -67,7 +76,7 @@ export const CodingAgentId = str<CodingAgentId>();
 
 export const ACP_API = "agent-client-protocol";
 
-export const providerTypeOf = (agent: AgentName) => `acp-${agent}` as ProviderTypeId;
+export const providerTypeOf = (agent: string) => `acp-${agent}` as ProviderTypeId;
 
 export const LAUNCH = "ACP_LAUNCH";
 export const Launch = obj({ thing: str(), device: str(), agent: AgentName, mode: str() });

@@ -1,11 +1,13 @@
 import { Tooltip } from "@earendil-works/elanor-react";
-import { mayMake } from "@earendil-works/pi-roam/v1";
+import { mayMake, type KindName, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { builtInKindOf } from "@earendil-works/pi-roam/v1/providers";
 import {
 	AddIcon,
 	AddThing,
 	CheckIcon,
 	useMessages,
+	useThings,
+	useThing,
 	useNarrowViewport,
 	useWatch,
 	useWorkspace,
@@ -20,7 +22,9 @@ import { askFor, useAdded } from "./agent-settings.tsx";
 import { AGENT_NAMES, AGENT_TITLES } from "../../acp/agents.ts";
 import type { AgentName } from "../../acp/types.ts";
 import { messages } from "../../i18n/messages.ts";
-import { ModePicker } from "./mode-picker.tsx";
+import { CustomAgentKind, type CustomAgentId } from "../custom.ts";
+import { useCustomAccess } from "./custom-settings.tsx";
+import { ModePicker, CustomModePicker } from "./mode-picker.tsx";
 import styles from "./start-agents.module.css";
 
 const MAKERS: Readonly<Record<AgentName, string>> = {
@@ -45,14 +49,16 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 	const mayAdd = makes !== undefined && mayMake(makes, CodingAgentKind);
 	const openMenu = useOpenCommandMenu();
 	const narrow = useNarrowViewport();
-	const [adding, setAdding] = useState(false);
+	const [adding, setAdding] = useState<KindName>();
+	const allowed = useCustomAccess(workspace);
+	const custom = useThings(workspace, { kind: CustomAgentKind });
+	const mayAddCustom = allowed && makes !== undefined && mayMake(makes, CustomAgentKind);
 
 	if (added === undefined) return null;
-	const choose = (agent: AgentName, from: Element) => {
+	const choose = (title: string, from: Element) => {
 		const handled = commandsAt(from).find(({ command }) => command === CHANGE_MODEL);
 		const result = handled?.handler.run(undefined);
 		if (result === null || typeof result !== "object" || !("page" in result)) return;
-		const title = AGENT_TITLES[agent];
 		openMenu?.({ title: t("models"), page: <Searched words={title}>{result.page}</Searched> });
 	};
 	return (
@@ -74,9 +80,9 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 											data-acp-agent={agent}
 											data-added={there ? "" : undefined}
 											onClick={(event) => {
-												if (there) return choose(agent, event.currentTarget);
+												if (there) return choose(AGENT_TITLES[agent], event.currentTarget);
 												askFor(agent);
-												setAdding(true);
+												setAdding(CodingAgentKind.name);
 											}}
 											type="button"
 										>
@@ -101,12 +107,30 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 						</span>
 					);
 				})}
+				{allowed && custom.kind === "ready"
+					? custom.rows.map(({ thing }) => (
+							<CustomPill key={thing} workspace={workspace} thing={thing as CustomAgentId} choose={choose} />
+						))
+					: null}
+				{mayAddCustom ? (
+					<button
+						type="button"
+						className={styles.agent}
+						data-acp-agent="custom"
+						title={t("customAdd")}
+						aria-label={t("customAdd")}
+						onClick={() => setAdding(CustomAgentKind.name)}
+					>
+						<AddIcon className={styles.state} />
+						{t("customKind")}
+					</button>
+				) : null}
 			</fieldset>
 			{adding ? (
 				<AddThing
-					onAdded={() => setAdding(false)}
-					onClose={() => setAdding(false)}
-					start={{ kind: CodingAgentKind.name }}
+					onAdded={() => setAdding(undefined)}
+					onClose={() => setAdding(undefined)}
+					start={{ kind: adding }}
 					workspace={workspace}
 				/>
 			) : null}
@@ -123,4 +147,36 @@ function Searched({ words, children }: { readonly words: string; readonly childr
 		setQuery(words);
 	}, [setQuery, words]);
 	return children;
+}
+
+const LABEL = ["label"] as const;
+function CustomPill({
+	workspace,
+	thing,
+	choose,
+}: {
+	workspace: WorkspaceId;
+	thing: CustomAgentId;
+	choose: (label: string, from: Element) => void;
+}) {
+	const { t } = useMessages(messages);
+	const agent = useThing(CustomAgentKind, workspace, thing, LABEL);
+	if (agent.kind !== "ready") return null;
+	const { label } = agent.held.data;
+	return (
+		<span className={styles.pill} data-added="" data-acp-custom="">
+			<button
+				type="button"
+				className={styles.agent}
+				data-added=""
+				aria-label={t("useAgent", label)}
+				title={t("useAgent", label)}
+				onClick={(event) => choose(label, event.currentTarget)}
+			>
+				{label}
+				<CheckIcon className={styles.state} />
+			</button>
+			<CustomModePicker arrow className={styles.mode} workspace={workspace} thing={thing} />
+		</span>
+	);
 }

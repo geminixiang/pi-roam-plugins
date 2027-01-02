@@ -1,3 +1,4 @@
+import { CustomAgentKind } from "../provider/custom.ts";
 import { BACKGROUND_CONTEXT as ctx, NO_TIME, type SessionId } from "@earendil-works/pi-roam/v1";
 import type { SubagentRow } from "@earendil-works/pi-roam/v1/sessions";
 import { useThings } from "@earendil-works/pi-roam/v1/web";
@@ -10,6 +11,7 @@ const fields = ["subagents", "archivedSubagents"] as const;
 export const AcpBar = sessionActivity(Sessions);
 function Sessions({ session }: { session: SessionId }) {
 	const providers = useThings(session, { kind: CodingAgentKind });
+	const custom = useThings(session, { kind: CustomAgentKind });
 	const agent = useSessionAgent(session, fields);
 	const open = useOpenConversation();
 	if (!open || providers.kind !== "ready" || agent.kind !== "ready") return null;
@@ -41,7 +43,7 @@ function Sessions({ session }: { session: SessionId }) {
 			},
 		];
 	}
-	const available = providers.rows;
+	const available = [...providers.rows, ...(custom.kind === "ready" ? custom.rows : [])];
 	const show = open;
 	const items = [
 		...subagents.rows.flatMap((row) => item(row, false)),

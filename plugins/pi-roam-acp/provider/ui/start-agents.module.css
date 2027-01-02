@@ -1,4 +1,5 @@
 .agents {
+	min-inline-size: 0;
 	margin: 0;
 	padding: 0;
 	border: 0;
@@ -84,4 +85,24 @@
 
 [data-composer-footer]:has(> * > .chatMode) > :has([data-composer-figures]) {
 	order: 2;
+}
+
+.pill[data-acp-custom] {
+	max-inline-size: 100%;
+	flex-wrap: wrap;
+	justify-content: center;
+}
+
+.pill[data-acp-custom] > .agent {
+	white-space: normal;
+	overflow-wrap: anywhere;
+	block-size: auto;
+	min-block-size: 2rem;
+	min-inline-size: 0;
+}
+
+@media (pointer: coarse) {
+	.pill[data-acp-custom] > .agent {
+		min-block-size: 2.75rem;
+	}
 }

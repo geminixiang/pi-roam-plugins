@@ -4,9 +4,12 @@ import { ErrorLine, type RequestFormProps } from "@earendil-works/pi-roam/v1/web
 import { useState } from "react";
 import { Change } from "../../ui/file-change.tsx";
 import styles from "../../ui/file-change.module.css";
-import type { PermissionRequest } from "../contract.ts";
+import type { CustomPermissionRequest } from "../custom-permission.ts";
 
-type Props = RequestFormProps<Static<typeof PermissionRequest.input>, Static<typeof PermissionRequest.answer>>;
+type Props = RequestFormProps<
+	Static<typeof CustomPermissionRequest.input>,
+	Static<typeof CustomPermissionRequest.answer>
+>;
 
 export function PermissionForm(form: Props) {
 	const { input, canAnswer, pending, refreshing, status } = form;

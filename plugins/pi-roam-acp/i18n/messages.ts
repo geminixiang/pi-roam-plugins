@@ -63,6 +63,22 @@ export const messages = acpPlugin.messages({
 		tickConfigure: "Configure",
 		tickReport: "Report its limits",
 		agentKind: "ACP Agent",
+		customKind: "Custom ACP agent",
+		customAdd: "Add a custom ACP agent",
+		customLabel: "Display name",
+		customCommand: "Executable",
+		customArgs: "Arguments · one per line",
+		customIntro:
+			"Use an installed agent, such as gemini with --acp or opencode with acp. No shell or quotes. Sign in outside Pi; never enter secrets here.",
+		customWarning:
+			"Adding starts the program on This device. YOLO is on by default: Pi approves ACP requests to edit files and run commands without asking. Only add programs you trust.",
+		customSecret: "Remove secrets and environment variables. Sign in on This device instead.",
+		customInvalidCommand: "Enter an executable name or absolute path. Put arguments on separate lines below.",
+		customInvalidLine: "Use a single line per argument, without null characters.",
+		customMissing: "Enter a display name and executable.",
+		customOwner: "Only the Pi owner can add a custom agent on This device.",
+		customAsk: "Ask for permission",
+
 		makeIntro:
 			"Runs the agent on the machine of the chat folder. New local agents allow everything. Remote agents use native permission modes.",
 		needs: (command: string) =>
@@ -157,6 +173,22 @@ export const messages = acpPlugin.messages({
 		tickConfigure: "設定",
 		tickReport: "回報自身限制",
 		agentKind: "ACP Agent",
+		customKind: "自訂 ACP Agent",
+		customAdd: "加入自訂 ACP Agent",
+		customLabel: "顯示名稱",
+		customCommand: "執行檔",
+		customArgs: "參數（每行一個）",
+		customIntro:
+			"使用已安裝的 Agent，例如執行檔填 gemini、參數填 --acp，或填 opencode 和 acp。不經過 shell，不用加引號。請先在 Pi 外登入，勿輸入密碼或金鑰。",
+		customWarning:
+			"加入時會在這部裝置上啟動程式。預設開啟 YOLO：Pi 會自動同意 ACP 修改檔案、執行指令等權限請求，不會先詢問。請只加入信任的程式。",
+		customSecret: "請移除密碼、金鑰及環境變數，改在這部裝置上登入。",
+		customInvalidCommand: "請填入執行檔名稱或絕對路徑，參數另填在下方，每行一個。",
+		customInvalidLine: "每個參數限一行，且不能包含空字元。",
+		customMissing: "請填寫顯示名稱和執行檔。",
+		customOwner: "只有 Pi 擁有者能在這部裝置上加入自訂 Agent。",
+		customAsk: "詢問權限",
+
 		makeIntro: "Agent 在對話資料夾所在的機器上執行。本機新增時預設全部允許，遠端使用原生權限模式。",
 		needs: (command: string) => `會使用所選機器上的 \`${command}\` 指令，以及它現有的登入。`,
 		adding: (name: string) => `正在向 ${name} 取得模型清單，第一次可能需要一兩分鐘。`,

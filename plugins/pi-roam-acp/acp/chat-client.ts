@@ -12,10 +12,12 @@ import {
 	type Usage as TurnUsage,
 } from "@agentclientprotocol/sdk/unstable";
 import { ALLOW_ALL, NEVER_ASK } from "../provider/contract.ts";
-import { changesOf, detailOf, optionsOf, textOf, toolOf } from "./protocol-parse.ts";
-import type { AgentName, FileChange, Option, ToolKind } from "./types.ts";
+import type { ClientServices } from "./client-services.ts";
+import { changesOf, detailOf, optionOf, type SessionOption, optionsOf, textOf, toolOf } from "./protocol-parse.ts";
+import type { AgentName, FileChange, ToolKind } from "./types.ts";
 
 import { AcpSession, type Pipe } from "./session.ts";
+export { optionOf } from "./protocol-parse.ts";
 export { sessionRequest, type Pipe } from "./session.ts";
 
 export type Permission = {
@@ -92,11 +94,12 @@ export type Figures = {
 export class AgentChat {
 	readonly #link: AcpSession;
 	readonly #remote: boolean;
+	readonly #custom: boolean;
 	readonly #activity: (() => void) | undefined;
 	#selectedMode: string | undefined;
 	#denied = false;
 	#restored = false;
-	#options: readonly Option[] = [];
+	#options: readonly SessionOption[] = [];
 	#images = false;
 	#steps = new Map<string, Step>();
 	#events: TurnEvent[] = [];
@@ -128,6 +131,8 @@ export class AgentChat {
 	rejectAll = false;
 
 	constructor(at: {
+		readonly client?: (() => ClientServices) | undefined;
+		readonly custom?: boolean;
 		readonly agent?: AgentName | undefined;
 		readonly activity?: () => void;
 		readonly open: () => Promise<Pipe>;
@@ -136,15 +141,18 @@ export class AgentChat {
 		readonly interruptedThrough?: number | undefined;
 	}) {
 		this.#remote = at.agent !== undefined;
+		this.#custom = at.custom === true;
 		this.#activity = at.activity;
 		this.#interruptedThrough = at.interruptedThrough;
 		this.#link = new AcpSession({
 			...at,
+			prompting: () => this.working && this.#allowAll && !this.rejectAll,
 			onRestoreFailure: "new",
 			update: (update) => this.#update(update),
 			ask: (request) => this.#ask(request),
 			ready: ({ id, restored, images, options }) => {
 				this.#selectedMode = undefined;
+				this.#allowAll = false;
 				this.session = id;
 				this.#restored = restored;
 				this.#images = images;
@@ -165,7 +173,11 @@ export class AgentChat {
 		return this.#turn !== undefined;
 	}
 
-	get options(): readonly Option[] {
+	get images(): boolean {
+		return this.#images;
+	}
+
+	get options(): readonly SessionOption[] {
 		return this.#options;
 	}
 
@@ -179,22 +191,33 @@ export class AgentChat {
 		this.#allowAll = false;
 		await this.#set("model", model);
 		if (effort !== undefined) await this.#set("effort", effort);
-		if (this.#remote) {
-			if (!mode || mode === ALLOW_ALL || NEVER_ASK.includes(mode))
-				throw new Error("Choose a permission mode that can ask for approval.");
+		if (this.#custom && !mode) {
+			const current = optionOf(this.#options, "mode");
+			if (!current || !NEVER_ASK.includes(current.value)) {
+				this.#selectedMode = current?.value ?? "";
+				return;
+			}
+			mode = current.choices.find(({ value }) => value === "default" || value === "ask")?.value ?? "";
+		}
+		if (this.#remote || (this.#custom && mode !== ALLOW_ALL)) {
+			if (!mode || NEVER_ASK.includes(mode)) throw new Error("Choose a permission mode that can ask for approval.");
 			await this.#set("mode", mode);
 			this.#selectedMode = mode;
 		} else if (mode === ALLOW_ALL) {
-			this.#allowAll = true;
 			const own = optionOf(this.#options, "mode")?.choices.find(({ value }) => NEVER_ASK.includes(value));
 			if (own !== undefined) await this.#set("mode", own.value);
+			this.#allowAll = true;
 		} else if (mode !== "") await this.#set("mode", mode);
 	}
 
 	prompt(content: readonly ContentBlock[], through = this.heard): void {
 		const connection = this.#link.connection;
 		if (connection === undefined || this.#turn !== undefined) throw new Error("The agent is not ready.");
-		if (this.#remote && (!this.#selectedMode || optionOf(this.#options, "mode")?.value !== this.#selectedMode))
+		if (
+			(this.#remote || this.#custom) &&
+			!this.#allowAll &&
+			(this.#selectedMode === undefined || (optionOf(this.#options, "mode")?.value ?? "") !== this.#selectedMode)
+		)
 			throw new Error("The agent has not confirmed the requested permission mode.");
 		if (!this.#images && content.some(({ type }) => type === "image"))
 			throw new Error("This agent cannot receive images. Choose an image-capable agent or send text instead.");
@@ -260,6 +283,7 @@ export class AgentChat {
 
 	async stop(): Promise<void> {
 		const turn = this.#turn;
+		this.#allowAll = false;
 		if (!this.#link.connection && !turn) this.close();
 		this.waiting = undefined;
 		this.#cancelled = Math.max(this.#cancelled, this.#inFlight);
@@ -289,19 +313,31 @@ export class AgentChat {
 	async #set(wanted: "model" | "effort" | "mode", value: string): Promise<void> {
 		const option = optionOf(this.#options, wanted);
 		if (!option?.choices.some((choice) => choice.value === value)) {
-			if (!this.#remote || wanted === "effort" || (wanted === "model" && !option && value === "default")) return;
+			if (
+				(!this.#remote && !this.#custom) ||
+				wanted === "effort" ||
+				(wanted === "model" && !option?.choices.length && value === "default")
+			)
+				return;
 			throw new Error(`The agent on this machine does not offer ${wanted} '${value}'.`);
 		}
 		if (option.value === value) return;
 		const connection = this.#link.connection;
 		if (!connection) throw new Error("The agent is not ready.");
-		const { configOptions } = await connection.agent.request(methods.agent.session.setConfigOption, {
-			sessionId: this.session,
-			configId: option.id,
-			value,
-		});
-		this.#options = optionsOf(configOptions);
-		if (this.#remote && wanted !== "effort" && optionOf(this.#options, wanted)?.value !== value)
+		if (option.classic) {
+			if (wanted === "mode")
+				await connection.agent.request(methods.agent.session.setMode, { sessionId: this.session, modeId: value });
+			else await connection.agent.request("session/set_model", { sessionId: this.session, modelId: value });
+			this.#options = this.#options.map((item) => (item === option ? { ...item, value } : item));
+		} else {
+			const { configOptions } = await connection.agent.request(methods.agent.session.setConfigOption, {
+				sessionId: this.session,
+				configId: option.id,
+				value,
+			});
+			this.#options = optionsOf(configOptions, this.#options);
+		}
+		if ((this.#remote || this.#custom) && wanted !== "effort" && optionOf(this.#options, wanted)?.value !== value)
 			throw new Error(`The agent did not confirm ${wanted} '${value}'.`);
 	}
 
@@ -325,8 +361,16 @@ export class AgentChat {
 				if (this.#turn && (update.sessionUpdate === "tool_call" || this.#steps.has(update.toolCallId)))
 					this.#step(update);
 				return;
+			case "current_mode_update": {
+				const mode = optionOf(this.#options, "mode");
+				const value = update.currentModeId;
+				this.#options = mode
+					? this.#options.map((item) => (item === mode ? { ...item, value } : item))
+					: [...this.#options, { classic: true, id: "mode", name: "Mode", value, choices: [] }];
+				return;
+			}
 			case "config_option_update":
-				this.#options = optionsOf(update.configOptions);
+				this.#options = optionsOf(update.configOptions, this.#options);
 				return;
 			case "usage_update":
 				if (update.used > 0) this.figures.used = update.used;
@@ -394,9 +438,3 @@ export class AgentChat {
 }
 
 const STOP_MS = 5_000;
-
-const EFFORT = new Set(["effort", "reasoning_effort", "thought_level"]);
-
-export function optionOf(options: readonly Option[], wanted: "model" | "effort" | "mode"): Option | undefined {
-	return options.find(({ id }) => (wanted === "effort" ? EFFORT.has(id) : id === wanted));
-}

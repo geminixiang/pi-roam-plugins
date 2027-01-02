@@ -1,3 +1,7 @@
+import { ModelProvider } from "@earendil-works/pi-roam/v1/providers";
+import { CustomAgentKind, CustomLaunch } from "./custom.ts";
+import { CustomPermissionRequest } from "./custom-permission.ts";
+import { clientServices } from "../acp/client-services.ts";
 import { createHash } from "node:crypto";
 import {
 	contribute,
@@ -36,10 +40,19 @@ import {
 	thingHarness,
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { ModelProviderCode } from "@earendil-works/pi-roam/v1/worker/providers";
-import { remoteMode, CodingAgentKind, LAUNCH, Launch, PermissionRequest, STEP_TOOL, StepArgs } from "./contract.ts";
+import {
+	ALLOW_ALL,
+	remoteMode,
+	CodingAgentKind,
+	LAUNCH,
+	Launch,
+	PermissionRequest,
+	STEP_TOOL,
+	StepArgs,
+} from "./contract.ts";
 import { startOf } from "../acp/long-text.ts";
 import { AGENT_TITLES } from "../acp/agents.ts";
-import { machinePipe } from "../acp/machine.ts";
+import { customCommand, machinePipe } from "../acp/machine.ts";
 import { AgentChat, type Step } from "../acp/chat-client.ts";
 import type { AgentName } from "../acp/types.ts";
 import { respond } from "./stream-response.ts";
@@ -58,7 +71,13 @@ type Desk = {
 	starter: () => MachineProcessStarter | undefined;
 };
 
-type Kept = { readonly scope: string; readonly chat: AgentChat; idle: NodeJS.Timeout | undefined };
+type Identity = AgentName | { label: string };
+type Kept = {
+	readonly customMode?: string;
+	readonly scope: string;
+	readonly chat: AgentChat;
+	idle: NodeJS.Timeout | undefined;
+};
 
 export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSelf): void {
 	const desk: Desk = {
@@ -70,9 +89,27 @@ export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSel
 	const chats = new Map<string, Kept>();
 	const steps = new Map<string, Step>();
 	const learn = new Map<string, (model: string, size: number) => void>();
-	const agents = new Map<string, AgentName>();
+	const agents = new Map<string, Identity>();
 	const told = new Set<string>();
 
+	const registered = new Map<string, Set<string>>();
+	function reset(kind: string) {
+		for (const id of registered.get(kind) ?? []) {
+			learn.delete(id);
+			agents.delete(id);
+		}
+		const ids = new Set<string>();
+		registered.set(kind, ids);
+		return ids;
+	}
+	function learner(thing: string, save: (model: string, size: number) => Promise<unknown> | undefined) {
+		learn.set(thing, (model, size) => {
+			const what = JSON.stringify([thing, model, size]);
+			if (told.has(what)) return;
+			told.add(what);
+			save(model, size)?.catch(() => told.delete(what));
+		});
+	}
 	contribute(host, "geminixiang.acp.desk", (part) => {
 		const harness = part.registry(SessionHarness);
 		const runtime = part.registry(WorkerRuntime);
@@ -103,23 +140,34 @@ export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSel
 			}
 		});
 		thingHarness(part, CodingAgentKind, (things) => {
-			learn.clear();
-			agents.clear();
+			const ids = reset(CodingAgentKind.name);
 			for (const { thing, ref } of things) {
+				ids.add(thing);
 				agents.set(thing, ref.agent.value);
-				learn.set(thing, (model, size) => {
-					const what = `${thing}/${model}/${size}`;
-					if (told.has(what)) return;
-					told.add(what);
-					ref.learned?.({ model, size }, BACKGROUND_CONTEXT).catch(() => {});
-				});
+				learner(thing, (model, size) => ref.learned?.({ model, size }, BACKGROUND_CONTEXT));
 			}
-			if (things.length === 0) return {};
-
+			return {};
+		});
+		thingHarness(part, CustomAgentKind, (things) => {
+			const ids = reset(CustomAgentKind.name);
+			for (const { thing, ref } of things) {
+				ids.add(thing);
+				agents.set(thing, { label: ref.label.value });
+				learner(thing, (model, size) => ref.learned?.({ model, size }, BACKGROUND_CONTEXT));
+			}
+			return {};
+		});
+		thingHarness(part, ModelProvider, (things) => {
+			const available = new Set<string>(
+				things
+					.filter((t) => t.kind === CodingAgentKind.name || t.kind === CustomAgentKind.name)
+					.map((t) => t.thing),
+			);
+			if (!available.size) return {};
 			const inUse = (known: SessionSettings | null | undefined): boolean => {
 				if (known?.known !== true) return false;
 				const choices = [known.model, ...[...known.conversations.values()].map(({ model }) => model)];
-				return choices.some((choice) => choice != null && agents.has(choice.provider));
+				return choices.some((choice) => choice != null && available.has(choice.provider));
 			};
 			return {
 				again: againWhen([settings], inUse),
@@ -128,7 +176,7 @@ export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSel
 					hook(GenerationTask, {
 						beforeRequest: async ({ messages }, api, context) => {
 							const { model } = await api.agent(context);
-							if (model === undefined || !agents.has(model.provider)) return undefined;
+							if (model === undefined || !available.has(model.provider)) return undefined;
 							const conversation = conversationKey(api.conversationId);
 							const token = `${MARK}${conversation}`;
 							const visible = receiptOf(messages, model.provider);
@@ -151,6 +199,7 @@ export function serveAgentsHere(host: FacetHost<PiRoamPrincipal>, self: FacetSel
 	});
 
 	self.contribute(ModelProviderCode, [
+		{ kind: CustomAgentKind.name, load: async () => provider(desk, chats, steps, learn) },
 		{ kind: CodingAgentKind.name, load: async () => provider(desk, chats, steps, learn) },
 	]);
 }
@@ -164,9 +213,10 @@ function provider(
 	const answer: Provider["streamSimple"] = (model, context, options) =>
 		respond(model, async () => {
 			const given = parseJson(options?.env?.[LAUNCH]);
-			if (checkValue(Launch, given) !== undefined) throw new Error("The agent can't be started here.");
+			if (checkValue(Launch, given) !== undefined && checkValue(CustomLaunch, given) !== undefined)
+				throw new Error("The agent can't be started here.");
 
-			const launch = given as Static<typeof Launch>;
+			const launch = given as Static<typeof Launch> | CustomLaunch;
 			const last = context.messages.at(-1);
 			const token =
 				last?.role === "user" && last.timestamp === 0 && typeof last.content === "string" ? last.content : "";
@@ -183,6 +233,9 @@ function provider(
 			const at = place ?? (places.length === 1 ? places[0] : undefined);
 			if (at === undefined) throw new Error("Choose a single machine and folder for this agent.");
 			const remote = at.machine !== launch.device;
+			const custom = launch.agent === "custom";
+			if (custom && remote) throw Error("Custom ACP agents run on This device only. No local fallback.");
+			if (custom && !conversation) throw Error("Custom ACP requires a session conversation.");
 			const key = `${conversation ?? "aside"}/${launch.thing}`;
 			const scope = scopeOf(
 				launch.thing,
@@ -199,7 +252,9 @@ function provider(
 
 			if (
 				kept !== undefined &&
-				(kept.scope !== scope || (!saved && kept.chat.heard > 0 && !kept.chat.working && !kept.chat.peek()))
+				(kept.scope !== scope ||
+					(custom && kept.customMode !== launch.mode) ||
+					(!saved && kept.chat.heard > 0 && !kept.chat.working && !kept.chat.peek()))
 			) {
 				clearTimeout(kept.idle);
 				await kept.chat.stop();
@@ -212,11 +267,16 @@ function provider(
 					const env = await harness.env(at, desk.context);
 					const starter = desk.starter();
 					if (env === undefined || starter === undefined) throw new Error("This session's machine isn't there.");
-					return machinePipe(launch.agent, (opts) => starter.start(env, opts, desk.context));
+					return machinePipe(
+						launch.agent === "custom" ? customCommand(launch.program, at.folder) : launch.agent,
+						(opts) => starter.start(env, opts, desk.context),
+					);
 				};
 
 				const chat = new AgentChat({
-					agent: remote ? launch.agent : undefined,
+					agent: remote && launch.agent !== "custom" ? launch.agent : undefined,
+					custom,
+					client: custom && launch.mode === ALLOW_ALL ? () => clientServices(at.folder) : undefined,
 					activity: () => desk.activity?.(),
 					open,
 					folder: at.folder,
@@ -224,7 +284,7 @@ function provider(
 					interruptedThrough: saved?.interruptedThrough,
 				});
 				chat.heard = saved?.heard ?? 0;
-				kept = { chat, scope, idle: undefined };
+				kept = { chat, scope, idle: undefined, ...(custom ? { customMode: launch.mode } : {}) };
 				if (conversation !== undefined) chats.set(key, kept);
 			}
 			const { chat } = kept;
@@ -251,7 +311,12 @@ function provider(
 				choice: {
 					model: model.id,
 					effort: model.thinkingLevelMap?.[options?.reasoning ?? "off"] ?? undefined,
-					mode: remote ? remoteMode(launch.agent, launch.mode) : conversation === undefined ? "" : launch.mode,
+					mode:
+						remote && launch.agent !== "custom"
+							? remoteMode(launch.agent, launch.mode)
+							: conversation === undefined
+								? ""
+								: launch.mode,
 				},
 				messages,
 				signal: options?.signal,
@@ -283,7 +348,7 @@ export function sessionScope(thing: string, at: { machine: string; folder: strin
 
 type Asked = { readonly request: RequestId };
 
-function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentName>) {
+function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, Identity>) {
 	return defineTool({
 		name: STEP_TOOL,
 		direct: true,
@@ -327,17 +392,28 @@ function stepTool(steps: Map<string, Step>, agents: ReadonlyMap<string, AgentNam
 				const { title, detail, changes, answers } = step.asks;
 				const model = (await api.agent(context)).model?.provider ?? "";
 				const input = {
-					agent: agents.get(model) ?? "claude",
 					title: startOf(title, 2_000),
 					detail: startOf(detail, 20_000),
 					changes,
 					answers,
 				};
-				const { request, status } = await raiseAsAgents(
-					PermissionRequest,
-					{ input, why: AGENT_TITLES[input.agent] },
-					context,
-				);
+				const identity = agents.get(model);
+				if (!identity) {
+					step.asks.answer(undefined);
+					throw Error("The ACP provider is no longer available.");
+				}
+				const { request, status } =
+					typeof identity === "string"
+						? await raiseAsAgents(
+								PermissionRequest,
+								{ input: { ...input, agent: identity }, why: AGENT_TITLES[identity] },
+								context,
+							)
+						: await raiseAsAgents(
+								CustomPermissionRequest,
+								{ input: { ...input, agent: identity.label }, why: identity.label },
+								context,
+							);
 				if (status === "open" || status === "resolved")
 					return { kind: "sleep", checkpoint: { request }, signals: [RequestSettled.key(request)] };
 				step.asks.answer(undefined);

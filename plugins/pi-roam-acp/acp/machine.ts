@@ -25,7 +25,7 @@ export function commandOf(agent: AgentName): string[] {
 }
 
 export async function machinePipe(
-	agent: AgentName,
+	agent: AgentName | string[],
 	start: (options: MachineProcessOptions) => Promise<MachineProcess>,
 ): Promise<Pipe> {
 	let stderr = "";
@@ -37,7 +37,7 @@ export async function machinePipe(
 		},
 	});
 	const process = await start({
-		argv: commandOf(agent),
+		argv: Array.isArray(agent) ? agent : commandOf(agent),
 		onStdout: (bytes) => {
 			try {
 				out?.enqueue(new Uint8Array(bytes));
@@ -56,4 +56,31 @@ export async function machinePipe(
 		ended: process.exited.catch(() => undefined),
 		close: () => process.close(),
 	};
+}
+
+export function customCommand(program: { command: string; args: readonly string[] }, folder: string): string[] {
+	if (
+		!folder.startsWith("/") ||
+		(!program.command.startsWith("/") && !/^[a-zA-Z0-9_][a-zA-Z0-9_.+-]*$/.test(program.command))
+	)
+		throw Error("Expected an absolute path or command name.");
+	return [
+		"/bin/sh",
+		"-c",
+		[
+			'cd "$HOME" || exit 1',
+			'p=$("${SHELL:-/bin/sh}" -lic \'printf "\\n__PATH__%s\\n" "$PATH"\' </dev/null 2>/dev/null | sed -n \'s/^__PATH__//p\' | tail -n 1)',
+			'PATH=$(printf "%s" "$PATH:$p:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin" | /usr/bin/awk -v RS=: \'/^\\//{printf "%s%s", sep, $0; sep=":"}\')',
+			"export PATH",
+			'file=$(command -v "$1") || { echo "ACP executable not found on This device." >&2; exit 127; }',
+			'case "$file" in /*) ;; *) echo "Expected an executable file." >&2; exit 126;; esac',
+			'cd "$2" || exit 1',
+			"shift 2",
+			'exec "$file" "$@"',
+		].join("\n"),
+		"sh",
+		program.command,
+		folder,
+		...program.args,
+	];
 }
