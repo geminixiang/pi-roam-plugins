@@ -30,7 +30,8 @@ it("constrains a single-use Gemini Live token on the server and never returns up
 	const setup = body.bidiGenerateContentSetup;
 	assert.equal(setup.model, "models/gemini-live-1");
 	assert.equal(setup.systemInstruction.parts[0].text, instructions);
-	assert.equal(setup.generationConfig.speechConfig.languageCode, "zh-Hant");
+	assert.equal(setup.generationConfig.speechConfig, undefined);
+	assert.match(setup.systemInstruction.parts[0].text, /台灣華語/);
 	assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
 	assert.deepEqual(setup.inputAudioTranscription, {});
 	assert.deepEqual(setup.outputAudioTranscription, {});
@@ -61,6 +62,7 @@ async function fixture() {
 		},
 		ready: () => heard.push("ready"),
 		caption: (who, text) => heard.push(`${who}:${text}`),
+		closed: () => assert.fail(),
 		fail: (message) => {
 			heard.push(message);
 			controller.abort();

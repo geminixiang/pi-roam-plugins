@@ -48,9 +48,17 @@ export async function rtc(call: Call, label: string, onEvent: Receive, onOpen?: 
 		if (!signal.aborted && pc.connectionState === "failed") call.fail("Voice WebRTC connection failed.");
 	};
 	for (const track of stream.getAudioTracks()) pc.addTrack(track, stream);
-	wire(call, pc.createDataChannel(label), onEvent, onOpen);
+	function attach(channel: RTCDataChannel, opened?: (send: Send) => void) {
+		const disconnected = () => {
+			if (!signal.aborted) call.fail("Voice data channel ended.");
+		};
+		channel.addEventListener("close", disconnected, { signal });
+		channel.addEventListener("error", disconnected, { signal });
+		wire(call, channel, onEvent, opened);
+	}
+	attach(pc.createDataChannel(label), onOpen);
 	pc.ondatachannel = ({ channel }) => {
-		if (channel.label === "txt") wire(call, channel, onEvent);
+		if (channel.label === "txt") attach(channel);
 		else channel.close();
 	};
 	const answer = await call.authorize(await gather(pc, signal));

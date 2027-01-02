@@ -46,6 +46,7 @@ function fixture() {
 		ready: () => {
 			ready++;
 		},
+		closed: () => assert.fail(),
 		fail: (message) => {
 			failures.push(message);
 			controller.abort();

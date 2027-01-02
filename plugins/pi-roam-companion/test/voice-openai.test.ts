@@ -66,6 +66,7 @@ async function voice(t: TestContext, relay: Call["relay"]) {
 			ready++;
 		},
 		caption: (who, text) => captions.push(`${who}:${text}`),
+		closed: () => assert.fail(),
 		fail: (reason) => {
 			failures.push(reason);
 			controller.abort();

@@ -59,6 +59,7 @@ async function fixture() {
 			requests.push(args);
 			return reply.promise;
 		},
+		closed: () => assert.fail(),
 		fail: (message) => {
 			failures.push(message);
 			controller.abort();

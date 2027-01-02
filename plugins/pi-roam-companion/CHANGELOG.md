@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.2]
+
+- Let Gemini detect speech without forcing a locale. Distinguish WebSocket handshake, setup and in-call disconnects with the close code and a safe explanation.
+
 ## [0.6.1]
 
 - Identify microphone, playback, worklet and connection failures separately. Use the browser’s audio device rate for Gemini and Grok instead of forcing 48 kHz.

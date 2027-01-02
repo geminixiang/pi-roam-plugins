@@ -38,10 +38,5 @@ export function wire(
 		},
 		{ signal },
 	);
-	const disconnected = () => {
-		if (!signal.aborted) call.fail("Voice connection ended.");
-	};
-	channel.addEventListener("close", disconnected, { signal });
-	channel.addEventListener("error", disconnected, { signal });
 	return send;
 }

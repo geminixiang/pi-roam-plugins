@@ -1,8 +1,9 @@
+import type { Disconnect } from "./disconnect.ts";
 import { microphone, StartupError, type Stage } from "./startup.ts";
 import type { Call, Connect } from "./types.ts";
 type Events = Pick<Call, "authorize" | "caption" | "fail" | "ready" | "relay"> & {
 	pending: (n: number) => void;
-	describe: (stage: Stage) => string;
+	describe: (stage: Stage | Disconnect["reason"] | "voiceHandshake" | "voiceSetup" | "voiceActive") => string;
 };
 export function begin(connect: Connect, events: Events) {
 	const controller = new AbortController();
@@ -36,6 +37,10 @@ export function begin(connect: Connect, events: Events) {
 			stream: mic,
 			signal,
 			fail,
+			closed({ opened, reason, code }) {
+				const phase = ready ? "voiceActive" : opened ? "voiceSetup" : "voiceHandshake";
+				fail(`${events.describe(phase)} (WS ${code}) · ${events.describe(reason)}`);
+			},
 			ready() {
 				if (signal.aborted || ready) return;
 				ready = true;

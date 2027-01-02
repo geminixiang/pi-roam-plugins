@@ -5,7 +5,6 @@ const setup = {
 	model: "models/gemini-live-1",
 	generationConfig: {
 		responseModalities: ["AUDIO"],
-		speechConfig: { languageCode: "zh-Hant" },
 	},
 	systemInstruction: { parts: [{ text: instructions }] },
 	inputAudioTranscription: {},

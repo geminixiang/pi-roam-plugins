@@ -1,3 +1,4 @@
+import type { Disconnect } from "./disconnect.ts";
 export const models = {
 	gemini: "Gemini Live 1",
 	openai: "GPT-Live 1.2",
@@ -13,6 +14,7 @@ export type Call = {
 	caption: (speaker: "user" | "assistant", delta: string) => void;
 	relay: (id: string, message: string) => Promise<string>;
 	fail: (message: string) => void;
+	closed: (info: Disconnect) => void;
 };
 export type Connect = (call: Call) => Promise<void>;
 export type Authorize = (key: string, workspace: string, offer: string) => Promise<string>;
