@@ -2,14 +2,20 @@ import { useMemo, useState } from "react";
 import type { SessionId } from "@earendil-works/pi-roam/v1";
 import { ChevronRightIcon, useHeld, useTargetNames } from "@earendil-works/pi-roam/v1/web";
 import { Flow, type Health, type Traffic } from "./flow.ts";
+import { useGitHub, phases } from "./github-view.tsx";
 import css from "./flow.module.css";
 const fields = ["health", "traffic"] as const;
 const params = {};
 const status = { online: "已連接", offline: "未連接", checking: "檢查中", unknown: "待確認" };
 const stamp = (at: number) =>
 	new Date(at).toLocaleTimeString("zh-TW", { hour12: false, hour: "2-digit", minute: "2-digit", second: "2-digit" });
-type Kind = "slack" | "matrix" | "agent";
-export const titles = { slack: "Slack 連線設定", matrix: "聊天室與帳號", agent: "Agent 訂閱" };
+type Kind = "github" | "slack" | "matrix" | "agent";
+export const titles = {
+	github: "GitHub 通知設定",
+	slack: "Slack 連線設定",
+	matrix: "聊天室與帳號",
+	agent: "Agent 訂閱",
+};
 export type Destination = { kind: Kind; session?: string };
 type Navigate = { open: (destination: Destination) => void };
 function Mark({ kind }: { kind: Kind }) {
@@ -31,6 +37,13 @@ function Mark({ kind }: { kind: Kind }) {
 						<path d="M15 8H12.25A2.75 2.75 0 1 1 15 5.25Z" />
 					</g>
 				))
+			) : kind === "github" ? (
+				<>
+					<circle cx="9" cy="6" r="3" />
+					<circle cx="23" cy="9" r="3" />
+					<circle cx="9" cy="26" r="3" />
+					<path d="M9 9v14m14-11c0 9-14 3-14 11" />
+				</>
 			) : kind === "matrix" ? (
 				<path d="M6 3H3v26h3M26 3h3v26h-3M8 22V11m0 4c0-6 8-6 8 0v7m0-7c0-6 8-6 8 0v7" />
 			) : (
@@ -98,6 +111,30 @@ function Arrow({ active, pulse, caption }: { active: boolean; pulse: number; cap
 		</div>
 	);
 }
+function GitHubBranch({ open, online }: Navigate & { online: boolean }) {
+	const hold = useGitHub();
+	const view = hold.kind === "ready" ? hold.held.data.view : undefined;
+	const phase = view?.phase;
+	const state = phase ? phases[phase] : hold.kind === "loading" ? "讀取中" : "無法讀取";
+	return (
+		<div className={css.source}>
+			<Block
+				open={open}
+				kind="github"
+				title="GitHub"
+				sub="參與的討論"
+				tone={phase === "error" ? "offline" : phase === "sending" ? "online" : "checking"}
+				state={state}
+			/>
+			<Arrow
+				active={online && phase === "sending"}
+				key={view?.enabled ? "on" : "off"}
+				pulse={view?.enabled ? view.last : 0}
+				caption={view?.enabled && view.last ? "上次送達 " + stamp(view.last) : "GitHub 通知"}
+			/>
+		</div>
+	);
+}
 function Diagram({
 	open,
 	health: h,
@@ -121,21 +158,24 @@ function Diagram({
 				<small>{h.checked ? "上次檢查 " + stamp(h.checked) : "檢查連線中…"}</small>
 			</div>
 			{owner && (
-				<>
-					<Block
-						open={open}
-						kind="slack"
-						title="Slack"
-						sub={h.workspace || (h.slack === "offline" ? "點此連接工作區" : "工作區")}
-						tone={h.slack}
-						state={status[h.slack]}
-					/>
-					<Arrow
-						active={online && h.slack === "online"}
-						pulse={t.bridged}
-						caption={t.bridged ? "最近收訊 " + stamp(t.bridged) : "Slack Bridge"}
-					/>
-				</>
+				<div className={css.sources}>
+					<div className={css.source}>
+						<Block
+							open={open}
+							kind="slack"
+							title="Slack"
+							sub={h.workspace || (h.slack === "offline" ? "點此連接工作區" : "工作區")}
+							tone={h.slack}
+							state={status[h.slack]}
+						/>
+						<Arrow
+							active={online && h.slack === "online"}
+							pulse={t.bridged}
+							caption={t.bridged ? "最近收訊 " + stamp(t.bridged) : "Slack Bridge"}
+						/>
+					</div>
+					<GitHubBranch open={open} online={online} />
+				</div>
 			)}
 			<Block
 				open={open}
@@ -143,7 +183,7 @@ function Diagram({
 				title="Matrix"
 				sub={
 					h.trusted
-						? `${h.rooms} 個橋接聊天室`
+						? `${rooms} 個已加入的聊天室 · Slack 橋接 ${h.rooms} 個`
 						: `${rooms} 個已加入的聊天室` + (t.received && !t.bridged ? ` · 收訊 ${stamp(t.received)}` : "")
 				}
 				tone={h.matrix}

@@ -1,7 +1,7 @@
 {
 	"name": "geminixiang.matrix",
 	"title": "Matrix Reader",
-	"version": "0.8.0",
+	"version": "0.9.0",
 	"description": "Read allowlisted Matrix rooms and check new messages without sending receipts.",
 	"icon": "forum",
 	"requires": ["pi.harness", "pi.secrets", "pi.sessions"]

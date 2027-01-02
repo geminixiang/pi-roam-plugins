@@ -1,3 +1,4 @@
+import { serveGitHub } from "./github-server.ts";
 import { serveWorkspaceAccess } from "./workspace-access-server.ts";
 import { serveSlackLogin } from "./slack-login.ts";
 import { serveFlow } from "./flow-server.ts";
@@ -23,5 +24,6 @@ export default defineFacet((host, self) => {
 	serveTrust(host);
 	serveSubscriptions(host);
 	serveFlow(host);
+	serveGitHub(host);
 	serveToolSwitches(host, kind, names, state);
 });

@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.9.0]
+
+- Add an opt-in GitHub source alongside Slack. Forward new participating notifications through a dedicated local Matrix room, with existing room grants, filters and agent delivery. Open the flow diagram after sign-in.
+
 ## [0.8.0]
 
 - Separate Slack authentication and portal checks from Matrix room handling. Guide first connections and manage workspace trust in Pi.

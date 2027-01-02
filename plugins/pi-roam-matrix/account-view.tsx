@@ -1,6 +1,7 @@
 import { localOwner } from "./bridges.ts";
 import { FlowView, titles, type Destination } from "./flow-view.tsx";
 import { AgentView } from "./agent-view.tsx";
+import { GitHubPanel } from "./github-view.tsx";
 import { SlackPanel } from "./slack-view.tsx";
 import { deadline } from "./cooldown.ts";
 import { useState, useEffect, useRef } from "react";
@@ -99,8 +100,7 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 		confirm("");
 		tick(Date.now());
 		if (result.kind === "done") {
-			if (!result.value.account.user) open(undefined);
-			else if (which === "login" && result.value.account.user === localOwner) open({ kind: "slack" });
+			if (!result.value.account.user || which === "login") open(undefined);
 			set(result.value.account);
 			setInvites(result.value.invites);
 		}
@@ -109,25 +109,42 @@ function Panel({ held }: { held: Held<typeof Account> }) {
 	if (reply?.user && page?.kind === "agent")
 		return <AgentView reply={reply} session={page.session} back={() => open(undefined)} />;
 	if (reply?.user && !page)
-		return <FlowView rooms={reply.rooms.length} owner={reply.user === localOwner} open={open} />;
+		return (
+			<>
+				<FlowView rooms={reply.rooms.length} owner={reply.user === localOwner} open={open} />
+				<ErrorLine text={action.error} />
+			</>
+		);
+	const header =
+		page && reply?.user ? (
+			<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+				<Button
+					hierarchy="tertiary"
+					iconStart={<ArrowBackIcon />}
+					data-matrix-back={page.kind}
+					pending={page.kind === "github" && action.pending}
+					onClick={() => {
+						if (page.kind === "github") {
+							void run("inspect").then(() => open(undefined));
+							return;
+						}
+						set({ ...reply, lines: [], status: "" });
+						open(undefined);
+					}}
+				>
+					返回
+				</Button>
+				<strong>{titles[page.kind]}</strong>
+			</div>
+		) : null;
 	return (
 		<Stack gap="medium" align="stretch">
 			{reply?.user ? (
 				<>
-					{page && (
-						<div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-							<Button
-								hierarchy="tertiary"
-								iconStart={<ArrowBackIcon />}
-								onClick={() => {
-									set({ ...reply, lines: [], status: "" });
-									open(undefined);
-								}}
-							>
-								返回
-							</Button>
-							<strong>{titles[page.kind]}</strong>
-						</div>
+					{page?.kind === "github" && reply.user === localOwner ? (
+						<GitHubPanel refreshing={action.pending} header={header} />
+					) : (
+						header
 					)}
 					{page?.kind === "slack" && reply.user === localOwner && <SlackPanel />}
 					{page?.kind === "matrix" && (
