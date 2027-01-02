@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.1]
+
+- Identify microphone, playback, worklet and connection failures separately. Use the browser’s audio device rate for Gemini and Grok instead of forcing 48 kHz.
+
 ## [0.6.0]
 
 - Add optional voice calls to an unshared main conversation. Choose Gemini, OpenAI, Grok or Qwen, use Pi Secrets for credentials, and relay requests to the existing agent without granting the voice model machine tools.

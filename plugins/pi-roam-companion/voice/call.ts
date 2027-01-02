@@ -1,5 +1,9 @@
+import { microphone, StartupError, type Stage } from "./startup.ts";
 import type { Call, Connect } from "./types.ts";
-type Events = Pick<Call, "authorize" | "caption" | "fail" | "ready" | "relay"> & { pending: (n: number) => void };
+type Events = Pick<Call, "authorize" | "caption" | "fail" | "ready" | "relay"> & {
+	pending: (n: number) => void;
+	describe: (stage: Stage) => string;
+};
 export function begin(connect: Connect, events: Events) {
 	const controller = new AbortController();
 	const { signal } = controller;
@@ -18,11 +22,7 @@ export function begin(connect: Connect, events: Events) {
 		for (const track of stream?.getAudioTracks() ?? []) track.enabled = ready && !muted;
 	}
 	async function start() {
-		if (!navigator.mediaDevices?.getUserMedia) throw Error("Microphone access requires HTTPS or localhost.");
-		const mic = await navigator.mediaDevices.getUserMedia({
-			audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
-			video: false,
-		});
+		const mic = await microphone();
 		const stop = () => {
 			for (const track of mic.getTracks()) track.stop();
 		};
@@ -64,15 +64,13 @@ export function begin(connect: Connect, events: Events) {
 			},
 		});
 	}
-	void start().catch((error) =>
-		fail(
-			error instanceof DOMException && error.name === "NotAllowedError"
-				? "Microphone access denied."
-				: error instanceof Error && !(error instanceof DOMException)
-					? error.message
-					: "Could not start the voice call.",
-		),
-	);
+	void start().catch((error) => {
+		if (signal.aborted) return;
+		if (error instanceof Error && !(error instanceof StartupError) && !(error instanceof DOMException))
+			return fail(error.message);
+		const issue = error instanceof StartupError ? error : new StartupError("voiceConnection", error);
+		fail(events.describe(issue.stage) + (issue.message ? ` (${issue.message})` : ""));
+	});
 	return {
 		hangup,
 		mute(value: boolean) {

@@ -16,7 +16,7 @@ function microphone(t: TestContext) {
 	t.after(() => {
 		Reflect.deleteProperty(navigator, "mediaDevices");
 	});
-	return { track, grant: () => permission.resolve(stream) };
+	return { track, grant: () => permission.resolve(stream), reject: permission.reject };
 }
 function events() {
 	return {
@@ -24,6 +24,7 @@ function events() {
 		authorize: async () => "",
 		caption: () => {},
 		fail: assert.fail,
+		describe: (stage: string) => stage,
 		ready: () => {},
 		relay: async () => "",
 	};
@@ -83,4 +84,34 @@ it("accepts binary and text JSON events and detaches both directions when the ca
 	channel.dispatchEvent(new MessageEvent("message", { data: "bad" }));
 	assert.deepEqual(sent, [text]);
 	assert.deepEqual(received, [{ delta: "台灣" }, { delta: "台灣" }]);
+});
+
+for (const [code, expected] of [
+	["NotFoundError", "noMicrophone"],
+	["NotAllowedError", "blockedMicrophone"],
+	["NotReadableError", "busyMicrophone"],
+	["AbortError", "busyMicrophone"],
+]) {
+	it(`reports microphone ${code} without opening a voice connection`, async (t) => {
+		const { reject } = microphone(t);
+		const fail = Promise.withResolvers<string>();
+		const connect = t.mock.fn<Connect>(async () => {});
+		begin(connect, { ...events(), fail: fail.resolve });
+		reject(new DOMException("private device name", code));
+		assert.equal(await fail.promise, `${expected} (${code})`);
+		assert.equal(connect.mock.callCount(), 0);
+	});
+}
+it("separates connection errors from microphone errors without showing the secret URL", async (t) => {
+	const { grant, track } = microphone(t);
+	const fail = Promise.withResolvers<string>();
+	begin(
+		async () => {
+			throw new DOMException("token URL", "SecurityError");
+		},
+		{ ...events(), fail: fail.resolve },
+	);
+	grant();
+	assert.equal(await fail.promise, "voiceConnection (SecurityError)");
+	assert.equal(track.stop.mock.callCount(), 1);
 });

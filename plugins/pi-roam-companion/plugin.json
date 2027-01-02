@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "geminixiang.companion",
-	"version": "0.6.0",
+	"version": "0.6.1",
 	"title": "Companion",
 	"description": "Choose a personal mascot for a session and see its live status in the sidebar.",
 	"requires": ["pi.coding", "pi.sessions", "pi.harness", "pi.secrets", "pi.transcript"]

@@ -4,33 +4,37 @@ import { runInNewContext } from "node:vm";
 import { pcm, pcmPath, pcmSource } from "../voice/pcm.ts";
 import type { Call } from "../voice/types.ts";
 
-for (const rate of [16000, 24000]) {
-	it(`keeps PCM16LE sample phase at ${rate} Hz across render quanta and 20 ms packets`, () => {
-		const packets: Buffer[] = [];
-		const Processor = runInNewContext(new TextDecoder().decode(pcmSource), {
-			sampleRate: 48000,
-			AudioWorkletProcessor: class {
-				port = { postMessage: (data: ArrayBuffer) => packets.push(Buffer.from(data.slice(0))) };
-			},
-			registerProcessor: (name: string, processor: unknown) => {
-				assert.equal(name, "companion-pcm");
-				return processor;
-			},
+for (const sampleRate of [44100, 48000])
+	for (const rate of [16000, 24000]) {
+		it(`keeps PCM16LE sample phase from ${sampleRate} to ${rate} Hz across render quanta and 20 ms packets`, () => {
+			const packets: Buffer[] = [];
+			const Processor = runInNewContext(new TextDecoder().decode(pcmSource), {
+				sampleRate,
+				AudioWorkletProcessor: class {
+					port = { postMessage: (data: ArrayBuffer) => packets.push(Buffer.from(data.slice(0))) };
+				},
+				registerProcessor: (name: string, processor: unknown) => {
+					assert.equal(name, "companion-pcm");
+					return processor;
+				},
+			});
+			const capture = new Processor({ processorOptions: { rate } });
+			const samples = Float32Array.from({ length: sampleRate / 25 }, (_, i) => i / 1024 - 1);
+			samples[3] = 1;
+			samples[2] = 1;
+			for (let i = 0; i < samples.length; i += 128) capture.process([[samples.subarray(i, i + 128)]]);
+			assert.deepEqual(
+				packets.map((p) => p.length),
+				[rate / 25, rate / 25],
+			);
+			const bytes = Buffer.concat(packets);
+			for (let i = 0; i < bytes.length / 2; i++)
+				assert.equal(
+					bytes.readInt16LE(i * 2),
+					Math.min(32767, samples[Math.floor((i * sampleRate) / rate)] * 32768),
+				);
 		});
-		const capture = new Processor({ processorOptions: { rate } });
-		const samples = Float32Array.from({ length: 1920 }, (_, i) => i / 1024 - 1);
-		samples[3] = 1;
-		samples[2] = 1;
-		for (let i = 0; i < samples.length; i += 128) capture.process([[samples.subarray(i, i + 128)]]);
-		assert.deepEqual(
-			packets.map((p) => p.length),
-			[rate / 25, rate / 25],
-		);
-		const bytes = Buffer.concat(packets);
-		for (let i = 0; i < bytes.length / 2; i++)
-			assert.equal(bytes.readInt16LE(i * 2), Math.min(32767, samples[(i * 48000) / rate] * 32768));
-	});
-}
+	}
 
 it("queues audio on the playback clock, interrupts without closing the mic, and releases on abort", async (t) => {
 	const controller = new AbortController();

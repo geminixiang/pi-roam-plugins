@@ -74,6 +74,7 @@ function MainButton({
 	);
 }
 function VoiceSheet({ session }: { session: SessionId }) {
+	const { t } = useMessages(voiceMessages);
 	const held = useHeld(Voice, { session }, none);
 	const rpc = held.kind === "ready" ? held.held.plain : undefined;
 	const action = useAction(rpc);
@@ -144,6 +145,7 @@ function VoiceSheet({ session }: { session: SessionId }) {
 		current.current = begin(providers[vendor], {
 			ready: () => setStatus("active"),
 			fail: end,
+			describe: (stage) => t(stage),
 			pending: setPending,
 			caption,
 			async authorize(offer) {

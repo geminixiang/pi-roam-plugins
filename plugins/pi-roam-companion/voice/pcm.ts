@@ -1,3 +1,4 @@
+import { StartupError } from "./startup.ts";
 import type { Call } from "./types.ts";
 
 export const pcmPath = "/companion/pcm-v1.js";
@@ -5,7 +6,7 @@ export const pcmSource = new TextEncoder().encode(`
 registerProcessor("companion-pcm", class extends AudioWorkletProcessor {
 	constructor({ processorOptions: { rate } }) {
 		super();
-		this.step = sampleRate / rate;
+		this.rate = rate;
 		this.phase = 0;
 		this.frame = new DataView(new ArrayBuffer(rate / 50 * 2));
 		this.offset = 0;
@@ -14,8 +15,9 @@ registerProcessor("companion-pcm", class extends AudioWorkletProcessor {
 		const channel = inputs[0][0];
 		if (!channel) return true;
 		let i = this.phase;
-		for (; i < channel.length; i += this.step) {
-			const sample = Math.round(channel[i] * 32768);
+		const end = channel.length * this.rate;
+		for (; i < end; i += sampleRate) {
+			const sample = Math.round(channel[Math.floor(i / this.rate)] * 32768);
 			this.frame.setInt16(this.offset, Math.max(-32768, Math.min(32767, sample)), true);
 			this.offset += 2;
 			if (this.offset === this.frame.byteLength) {
@@ -23,7 +25,7 @@ registerProcessor("companion-pcm", class extends AudioWorkletProcessor {
 				this.offset = 0;
 			}
 		}
-		this.phase = i - channel.length;
+		this.phase = i - end;
 		return true;
 	}
 });`);
@@ -32,7 +34,12 @@ export async function pcm(call: Call, inputRate: number, outputRate: number, onC
 	const { signal } = call;
 	signal.throwIfAborted();
 	if (inputRate !== 16000 && inputRate !== 24000) throw new RangeError("Unsupported PCM input rate");
-	const context = new AudioContext({ sampleRate: 48000, latencyHint: "interactive" });
+	let context: AudioContext;
+	try {
+		context = new AudioContext({ latencyHint: "interactive" });
+	} catch (error) {
+		throw new StartupError("audioDevice", error);
+	}
 	const playing = new Set<AudioBufferSourceNode>();
 	let next = 0;
 	let lowByte = "";
@@ -60,7 +67,15 @@ export async function pcm(call: Call, inputRate: number, outputRate: number, onC
 	}
 	signal.addEventListener("abort", dispose, { once: true });
 	try {
-		await Promise.all([context.resume(), context.audioWorklet.addModule(pcmPath)]);
+		if (!context.audioWorklet) throw new StartupError("worklet");
+		await Promise.all([
+			context.resume().catch((error) => {
+				throw new StartupError("audioDevice", error);
+			}),
+			context.audioWorklet.addModule(pcmPath).catch((error) => {
+				throw new StartupError("worklet", error);
+			}),
+		]);
 		signal.throwIfAborted();
 		mic = context.createMediaStreamSource(call.stream);
 		capture = new AudioWorkletNode(context, "companion-pcm", {
@@ -96,8 +111,9 @@ export async function pcm(call: Call, inputRate: number, outputRate: number, onC
 		lowpass.Q.value = -3;
 		mic.connect(lowpass).connect(capture);
 	} catch (error) {
-		if (!signal.aborted) dispose();
-		throw error;
+		if (signal.aborted) throw error;
+		dispose();
+		throw error instanceof StartupError ? error : new StartupError("audioGraph", error);
 	}
 	function play(base64: string) {
 		if (signal.aborted || !base64) return;

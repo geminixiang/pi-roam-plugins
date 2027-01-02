@@ -4,6 +4,18 @@ export const voiceMessages = companionPlugin.messages(
 	{
 		en: {
 			title: "Voice call",
+			noMicrophone:
+				"No microphone detected on this device. Connect one or open Pi Roam directly on your phone or laptop.",
+			blockedMicrophone: "Allow microphone access for Pi Roam in your browser and system settings.",
+			busyMicrophone:
+				"Could not open the microphone. Check the selected input device and close other apps using it.",
+			microphoneError: "Microphone initialization failed. Check your input device.",
+			secureContext: "Microphone access requires a supported browser over HTTPS or localhost.",
+			audioDevice: "Could not open audio playback. Check your output device and browser audio permissions.",
+			worklet: "The browser could not load the audio processor. Reload Pi Roam and try again.",
+			audioGraph:
+				"Could not connect the microphone to the audio processor. Check your audio input and output devices.",
+			voiceConnection: "The browser could not connect to the voice service. Check your network and reload Pi Roam.",
 			vendor: "Voice service",
 			key: "API key",
 			getKey: "Get an API key",
@@ -34,6 +46,15 @@ export const voiceMessages = companionPlugin.messages(
 		},
 		"zh-Hant": {
 			title: "語音通話",
+			noMicrophone: "這台裝置找不到麥克風。請接上麥克風，或用手機、筆電直接開啟 Pi Roam。",
+			blockedMicrophone: "請在瀏覽器和系統設定中允許 Pi Roam 使用麥克風。",
+			busyMicrophone: "無法啟用麥克風。請檢查輸入裝置，並關閉其他正在使用麥克風的程式。",
+			microphoneError: "麥克風啟動失敗，請檢查音訊輸入裝置。",
+			secureContext: "請使用支援麥克風的瀏覽器，透過 HTTPS 或 localhost 開啟 Pi Roam。",
+			audioDevice: "無法啟用音訊播放。請檢查喇叭、耳機與瀏覽器播放權限。",
+			worklet: "瀏覽器載入音訊處理模組失敗。請重新整理 Pi Roam 頁面再試。",
+			audioGraph: "無法將麥克風連接至音訊處理模組。請檢查音訊輸入與輸出裝置。",
+			voiceConnection: "瀏覽器無法連上語音服務。請檢查網路並重新整理 Pi Roam。",
 			vendor: "語音服務",
 			key: "API 金鑰",
 			getKey: "取得 API 金鑰",
