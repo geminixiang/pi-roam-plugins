@@ -185,8 +185,16 @@ it("gives the agent what was said while it worked once its turn is over", async 
 it("stops, and answers the next message after it", async () => {
 	user("slow");
 	const stop = new AbortController();
-	setTimeout(() => stop.abort(), 300);
-	assert.equal((await ask(stop.signal)).stopReason, "aborted");
+	const started = Promise.withResolvers<void>();
+	chat = newChat({
+		activity: () => {
+			if (chat.working) started.resolve();
+		},
+	});
+	const answer = ask(stop.signal);
+	await started.promise;
+	stop.abort();
+	assert.equal((await answer).stopReason, "aborted");
 	assert.equal(chat.working, false);
 	user("echo");
 	assert.deepEqual(textOf(await ask()), ["echo"]);
