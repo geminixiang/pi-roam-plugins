@@ -1,4 +1,4 @@
-import { isRecord } from "../events/cloud-event.ts";
+import { isRecord } from "./record.ts";
 
 export type ReadGitHub = (path: string) => Promise<readonly unknown[]>;
 export type Said = {

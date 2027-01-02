@@ -2,21 +2,21 @@
 
 Plugins for [Pi Roam](https://pi.dev/roam).
 
-| Plugin                                               | What it does                                                                                                                             |
-| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| [Mochi](plugins/pi-roam-mochi)                       | A soft, round theme, in light and dark                                                                                                   |
-| [Companion](plugins/pi-roam-companion)               | Optional personal mascots and live status on session rows                                                                                |
-| [Subagent Reuse](plugins/pi-roam-reuse)              | Find native helpers by prior assignments and reports, including archived conversations                                                   |
-| [ACP agents](plugins/pi-roam-acp)                    | Choose ACP agents by name in native chat and subagents                                                                                   |
-| [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                                                              |
-| [Inbox](plugins/pi-roam-inbox)                       | GitHub, mail, chats and your notes in one list. Early, and needs [mgrd](https://github.com/geminixiang/pi-stuff/tree/main/packages/mgrd) |
-| [Matrix Reader](plugins/pi-roam-matrix)              | Let private sessions subscribe to permitted Matrix messages, review them and acknowledge locally                                         |
-| [Dictation](plugins/pi-roam-dictation)               | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine                                                   |
-| [IME Enter](plugins/pi-roam-ime)                     | The Enter that picks a word in an input method never sends the message                                                                   |
-| [Web Search](plugins/pi-roam-web-search)             | Native web search through CLIProxyAPI                                                                                                    |
-| [Background Tasks](plugins/pi-roam-background-tasks) | Run Bash in the background and wake the conversation on completion                                                                       |
-| [Blender](plugins/pi-roam-blender)                   | Inspect a 3D scene beside chat and render a Cycles still from a selected view                                                            |
-| [System Map](plugins/pi-roam-system-map)             | Trace services and inspect shared measurements with an agent                                                                             |
+| Plugin                                               | What it does                                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| [Mochi](plugins/pi-roam-mochi)                       | A soft, round theme, in light and dark                                                           |
+| [Companion](plugins/pi-roam-companion)               | Optional personal mascots and live status on session rows                                        |
+| [Subagent Reuse](plugins/pi-roam-reuse)              | Find native helpers by prior assignments and reports, including archived conversations           |
+| [ACP agents](plugins/pi-roam-acp)                    | Choose ACP agents by name in native chat and subagents                                           |
+| [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                      |
+| [GitHub Preview](plugins/pi-roam-inbox)              | Read GitHub issues and pull requests directly from chat                                          |
+| [Matrix Reader](plugins/pi-roam-matrix)              | Let private sessions subscribe to permitted Matrix messages, review them and acknowledge locally |
+| [Dictation](plugins/pi-roam-dictation)               | Speak into the message box: Taiwanese Mandarin mixed with English, on your own machine           |
+| [IME Enter](plugins/pi-roam-ime)                     | The Enter that picks a word in an input method never sends the message                           |
+| [Web Search](plugins/pi-roam-web-search)             | Native web search through CLIProxyAPI                                                            |
+| [Background Tasks](plugins/pi-roam-background-tasks) | Run Bash in the background and wake the conversation on completion                               |
+| [Blender](plugins/pi-roam-blender)                   | Inspect a 3D scene beside chat and render a Cycles still from a selected view                    |
+| [System Map](plugins/pi-roam-system-map)             | Trace services and inspect shared measurements with an agent                                     |
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="plugins/pi-roam-mochi/docs/images/desktop-dark.png">

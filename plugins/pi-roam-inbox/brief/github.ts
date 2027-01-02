@@ -25,7 +25,3 @@ export const readGitHub =
 		const pages: unknown = JSON.parse(await gh(["api", "--paginate", "--slurp", address], signal));
 		return Array.isArray(pages) ? pages.flat() : [];
 	};
-
-export async function loginOnGitHub(signal: AbortSignal | undefined): Promise<string> {
-	return (await gh(["api", "user", "--jq", ".login"], signal)).trim();
-}

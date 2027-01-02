@@ -27,7 +27,7 @@ function Links() {
 			const a = e.target instanceof Element ? e.target.closest("a[href]") : null;
 			if (
 				!(a instanceof HTMLAnchorElement) ||
-				!a.closest("[data-inbox],[data-transcript-scroller]") ||
+				!a.closest("[data-transcript-scroller]") ||
 				a.closest("[data-gh-preview]") ||
 				!previewURL(a.href)
 			)

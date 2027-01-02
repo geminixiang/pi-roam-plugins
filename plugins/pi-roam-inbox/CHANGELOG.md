@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0]
+
+- Retire Inbox. Remove the sidebar, mgrd consumer, scheduled reader and worker. Keep the owner-only GitHub quick view in chat and the standalone context script. No migration or deletion of existing records.
+
 ## [0.6.4]
 
 - Send the digest without a second copy of its briefs. Older clients can still read the legacy list.

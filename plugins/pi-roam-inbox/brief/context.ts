@@ -1,4 +1,4 @@
-import { isRecord } from "../events/cloud-event.ts";
+import { isRecord } from "./record.ts";
 import { readThread, threadPath, type ReadGitHub } from "./github-thread.ts";
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");

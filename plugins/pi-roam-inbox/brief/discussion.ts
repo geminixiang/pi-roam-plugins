@@ -1,4 +1,4 @@
-import { isRecord } from "../events/cloud-event.ts";
+import { isRecord } from "./record.ts";
 import type { Discussion } from "../preview.ts";
 import { readThread, threadPath, type ReadGitHub } from "./github-thread.ts";
 

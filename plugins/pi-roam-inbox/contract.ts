@@ -11,10 +11,11 @@ import {
 	union,
 	whileFollowed,
 } from "@earendil-works/pi-roam/v1";
-import { Attention } from "./brief/attention.ts";
-import { Turn } from "./brief/brief.ts";
 import { messages } from "./i18n/messages.ts";
 import { inboxPlugin } from "./plugin.ts";
+
+const Turn = oneOf("me", "others", "done", "unclear");
+const Attention = oneOf("act", "investigate", "track", "quiet");
 
 export const Item = obj({
 	seq: int(),
