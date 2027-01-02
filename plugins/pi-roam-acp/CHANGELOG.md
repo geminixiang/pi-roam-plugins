@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.11.0]
+
+- Follow the stable ACP Registry on demand instead of bundling release URLs and versions. Keep the last valid index offline and recheck the selected installation plan before starting it.
+- Show installed agents without waiting for the network. Scan PATH directories once per listing and resolve only the chosen CLI again at creation. Distinguish new copies by number without renaming existing providers.
+
 ## [0.10.0]
 
 - Replace command entry with a searchable, offline ACP Registry directory. Show installed agents first and offer owner-confirmed installation from pinned sources where available. Keep the three shortcuts, previous providers and their permission choices. New local providers default to YOLO.

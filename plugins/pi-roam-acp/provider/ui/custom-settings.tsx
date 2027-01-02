@@ -6,6 +6,7 @@ import {
 	ErrorLine,
 	homePath,
 	useHeld,
+	useHeldEach,
 	type MakeProps,
 	PickRow,
 	RowList,
@@ -18,10 +19,10 @@ import {
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
-import { useEffect, useEffectEvent, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { messages } from "../../i18n/messages.ts";
-import type { CustomAgentKind, Program } from "../custom.ts";
-import { AgentDirectory, type Entry } from "../directory.ts";
+import { CustomAgentKind, type Program } from "../custom.ts";
+import { AgentDirectory, combine, selection, nextLabel, type Listing } from "../directory.ts";
 import { Catalog } from "./catalog.tsx";
 import { useModeName } from "./mode-picker.tsx";
 
@@ -32,6 +33,19 @@ export function useCustomAccess(workspace: WorkspaceId) {
 	return me.kind === "person" && me.owner && local.kind === "ready" && local.rows.length > 0;
 }
 
+const LABEL = ["label"] as const;
+function useProviderLabel(workspace: WorkspaceId, label: string | undefined) {
+	const list = useThings(workspace, { kind: CustomAgentKind });
+	const rows = list.kind === "ready" ? list.rows : undefined;
+	const params = useMemo(() => (rows ?? []).map(({ thing }) => ({ workspace, thing })), [rows, workspace]);
+	const providers = useHeldEach(CustomAgentKind.contract, params, LABEL);
+	if (!label || !rows || providers.some((p) => p.kind === "loading")) return;
+	return nextLabel(
+		label,
+		providers.flatMap((p) => (p.kind === "ready" ? [p.held.data.label] : [])),
+	);
+}
+
 const EMPTY = [] as const;
 export function CustomMake({ workspace, onState, blocked }: MakeProps<Program>) {
 	const { t } = useMessages(messages);
@@ -39,45 +53,52 @@ export function CustomMake({ workspace, onState, blocked }: MakeProps<Program>) 
 	const hold = useHeld(AgentDirectory, allowed ? {} : undefined, EMPTY);
 	const directory = hold.kind === "ready" ? hold.held.plain : undefined;
 	const action = useAction(directory);
-	const load = useEffectEvent((current: NonNullable<typeof directory>) =>
-		action.overlap((ctx) => current.list({}, ctx)),
+	type Progress = Listing | { status: "loading"; entries: Listing["entries"] };
+	const load = useEffectEvent((current: NonNullable<typeof directory>, show: (listing: Progress) => void) =>
+		action.overlap(async (ctx) => {
+			const [installed, available] = await Promise.all([
+				current.installed({}, ctx).then((entries) => {
+					if (entries.length) show({ status: "loading", entries });
+					return entries;
+				}),
+				current.browse({}, ctx),
+			]);
+			show(combine(installed, available));
+		}),
 	);
-	const [result, setResult] = useState<{ directory: typeof directory; attempt: number; entries: Entry[] }>();
+	const [result, setResult] = useState<{ directory: typeof directory; attempt: number; listing: Progress }>();
 	const [attempt, retry] = useState(0);
 	const [selected, select] = useState<string>();
 	useEffect(() => {
 		if (directory === undefined) return;
 		let active = true;
-		void load(directory).then((reply) => {
-			if (active && reply.kind === "done") setResult({ directory, attempt, entries: reply.value });
+		void load(directory, (listing) => {
+			if (active) setResult({ directory, attempt, listing });
 		});
 		return () => {
 			active = false;
 		};
 	}, [directory, attempt]);
-	const entries =
-		directory && result?.directory === directory && result.attempt === attempt ? result.entries : undefined;
-	const entry = entries?.find((one) => one.id === selected);
+	const listing =
+		directory && result?.directory === directory && result.attempt === attempt ? result.listing : undefined;
+	const entry = listing?.entries.find((one) => one.id === selected);
+	const name = useProviderLabel(workspace, entry?.label);
 	useMakeState(onState, () => {
 		if (allowed === false) return { kind: "missing", line: t("customOwner") };
-		if (!entry || entry.state === "manual") return { kind: "waiting" };
+		if (!name || !entry || entry.state === "manual") return { kind: "waiting" };
 		return {
 			kind: "ready",
-			name: entry.label,
-			input: {
-				label: entry.label,
-				command: `registry:${entry.id}`,
-				args: [entry.version, entry.state, entry.source],
-			},
+			name,
+			input: selection(entry, name),
 		};
-	}, [allowed, entry, t]);
+	}, [allowed, entry, name, t]);
 	if (!allowed) return null;
 	if (hold.kind === "failed" || hold.kind === "unavailable")
 		return <ErrorLine text={hold.kind === "failed" ? hold.error : (hold.why ?? t("customOwner"))} />;
 	const refresh = () => {
 		retry((value) => value + 1);
 	};
-	if (!entries)
+	if (!listing)
 		return action.error === undefined ? (
 			<RowNote>{t("directoryLoading")}</RowNote>
 		) : (
@@ -88,7 +109,16 @@ export function CustomMake({ workspace, onState, blocked }: MakeProps<Program>) 
 		);
 	return (
 		<div inert={blocked} data-acp-custom-make="">
-			<Catalog entries={entries} entry={entry} select={select} blocked={blocked} refresh={refresh} />
+			{listing.status === "loading" ? (
+				<RowNote>{t("directorySync")}</RowNote>
+			) : listing.status !== "current" ? (
+				<>
+					<RowNote>{t(listing.status === "cached" ? "directoryCached" : "directoryOffline")}</RowNote>
+					<ActionRow label={t("directoryRetry")} onChoose={refresh} />
+				</>
+			) : null}
+			{entry && name && name !== entry.label ? <RowNote>{t("addedAlready", entry.label)}</RowNote> : null}
+			<Catalog entries={listing.entries} entry={entry} select={select} blocked={blocked} refresh={refresh} />
 		</div>
 	);
 }

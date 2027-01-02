@@ -1,36 +1,28 @@
+import { createHash } from "node:crypto";
+import { readdir } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
 import type { Program } from "../provider/custom.ts";
-import type { Entry } from "../provider/directory.ts";
+import type { Entry, Listing } from "../provider/directory.ts";
 import { binarySupported, installBinary, type Binary } from "./registry-binary.ts";
-import { installPackage } from "./registry-packages.ts";
-import { registry } from "./registry-data.ts";
+import { installPackage, packagePin, type Distribution } from "./registry-packages.ts";
+import { loadRegistry } from "./registry-cache.ts";
+import { platform, type RegistryAgent } from "./registry-index.ts";
+import { localAgents, type LocalAgent } from "./local-agents.ts";
 import { find } from "./programs.ts";
 
-export type Recipe = {
-	id: string;
-	label: string;
-	url: string;
-	version: string;
-	command: string;
-	args: string[];
-	env: Record<string, string>;
-	pkg?: { kind: "npx" | "uvx"; package: string };
-	binary?: Record<string, Binary>;
-};
-const arch = process.arch === "arm64" ? "aarch64" : process.arch === "x64" ? "x86_64" : process.arch;
-const platform = `${process.platform}-${arch}`;
+const separateOrLegacy = new Set(["claude-acp", "codex-acp", "antigravity-acp", "opencode-v2"]);
+const local = new Map(localAgents.map((agent) => [agent.id, agent]));
+
 function directories() {
 	const home = homedir();
 	return [
 		...new Set(
 			[
 				...(process.env.PATH ?? "").split(":"),
-				path.join(home, ".local/bin"),
-				path.join(home, ".opencode/bin"),
-				path.join(home, ".cargo/bin"),
-				path.join(home, ".bun/bin"),
-				path.join(home, ".kiro/bin"),
+				...[".local/bin", ".opencode/bin", ".cargo/bin", ".bun/bin", ".kiro/bin"].map((bin) =>
+					path.join(home, bin),
+				),
 				"/opt/homebrew/bin",
 				"/usr/local/bin",
 				"/usr/bin",
@@ -39,51 +31,150 @@ function directories() {
 		),
 	].join(":");
 }
-async function resolve(recipe: Recipe, dirs: string) {
-	const { id, label, url, version, command, pkg } = recipe;
-	const entry = { id, label, url, version };
-	const installed = await find(command, dirs);
-	if (installed)
-		return {
-			entry: { ...entry, state: "installed", source: installed },
-			run: async (_root: string) => installed,
-		} as const;
-	if (pkg) {
-		const runner = await find(pkg.kind === "npx" ? "npm" : "uv", dirs);
-		if (runner)
-			return {
-				entry: { ...entry, state: "install", source: `${pkg.kind === "npx" ? "npm" : "PyPI"} · ${pkg.package}` },
-				run: (root: string) => installPackage(path.join(root, "packages"), pkg, runner),
-			} as const;
+
+type Launch = { args: string[]; env?: Record<string, string> };
+type Plan = Launch & ({ file: string } | { binary: Binary } | { pkg: Distribution; runner: string });
+function installPlan(
+	agent: RegistryAgent,
+	runners: Record<"npx" | "uvx", string | undefined>,
+	target: string,
+): Plan | undefined {
+	const { distribution, version, id } = agent;
+	const allowed = (spec: Launch) =>
+		Object.entries(spec.env ?? {}).every(([key, value]) => local.get(id)?.env?.[key] === value);
+	const binary = distribution.binary?.[target];
+	if (binary?.sha256 && allowed(binary)) {
+		const { cmd, archive, sha256, args, env } = binary;
+		const asset = { cmd, archive, sha256 };
+		if (binarySupported(asset)) return { binary: asset, args, env };
 	}
-	const bin = recipe.binary?.[platform];
-	if (bin && binarySupported(bin))
-		return {
-			entry: { ...entry, state: "install", source: bin.archive },
-			run: (root: string) => installBinary(path.join(root, "binaries"), bin),
-		} as const;
-	return { entry: { ...entry, state: "manual", source: "" } } as const;
+	for (const kind of ["npx", "uvx"] as const) {
+		const spec = distribution[kind];
+		const runner = runners[kind];
+		if (!runner || !spec || !allowed(spec)) continue;
+		const pkg = { kind, package: spec.package };
+		if (packagePin(pkg)?.version === version) return { pkg, runner, args: spec.args, env: spec.env };
+	}
 }
-export async function directory(dirs = directories()): Promise<Entry[]> {
-	return Promise.all(registry.map(async (recipe) => (await resolve(recipe, dirs)).entry));
+
+function describe(plan?: Plan) {
+	if (!plan) return { state: "manual", source: "" } as const;
+	if ("file" in plan) return { state: "installed", source: plan.file } as const;
+	return {
+		state: "install",
+		source:
+			"binary" in plan ? plan.binary.archive : `${plan.pkg.kind === "npx" ? "npm" : "PyPI"} · ${plan.pkg.package}`,
+	} as const;
 }
-export async function prepare(input: Program, dataDir: string, dirs = directories()): Promise<Program> {
-	if (!input.command.startsWith("registry:")) return input;
-	const recipe = registry.find((r) => `registry:${r.id}` === input.command);
-	if (!recipe) throw new Error("Unknown ACP agent.");
-	const { entry, run } = await resolve(recipe, dirs);
+
+function directoryRow(info: Pick<Entry, "id" | "label" | "version" | "url">, plan?: Plan) {
+	const item = { ...info, ...describe(plan) };
+	const key = createHash("sha256")
+		.update(JSON.stringify([item, plan]))
+		.digest("hex");
+	return { entry: { ...item, key }, plan };
+}
+
+function installed(agent: LocalAgent, file: string) {
+	return directoryRow(
+		{ id: agent.id, label: agent.label, version: "", url: "" },
+		{ file, args: agent.args, env: agent.env },
+	);
+}
+
+const commands = new Set(localAgents.map((a) => a.command));
+async function candidates(dir: string) {
+	try {
+		return (await readdir(dir)).filter((name) => commands.has(name));
+	} catch (error) {
+		return error instanceof Error && "code" in error && error.code === "EACCES" ? [...commands] : [];
+	}
+}
+
+export async function installedAgents(dirs = directories()) {
+	const paths = dirs.split(":");
+	const matches = await Promise.all(paths.map(candidates));
+	const locations = new Map<string, string[]>();
+	for (const [index, names] of matches.entries())
+		for (const name of names) {
+			const list = locations.get(name) ?? [];
+			list.push(paths[index]);
+			locations.set(name, list);
+		}
+	const files = new Map(
+		await Promise.all(
+			[...locations].map(async ([name, folders]) => [name, await find(name, folders.join(":"))] as const),
+		),
+	);
+	return localAgents.flatMap((agent) => {
+		const file = files.get(agent.command);
+		return file ? [installed(agent, file).entry] : [];
+	});
+}
+
+async function findRunners(dirs: string) {
+	const [npx, uvx] = await Promise.all([find("npm", dirs), find("uv", dirs)]);
+	return { npx, uvx };
+}
+
+function offer(agent: RegistryAgent, tools: Awaited<ReturnType<typeof findRunners>>, target: string) {
+	const { id, name: label, version, website, repository } = agent;
+	return directoryRow({ id, label, version, url: website ?? repository ?? "" }, installPlan(agent, tools, target));
+}
+
+export async function offers(agents: RegistryAgent[], dirs = directories(), target = platform) {
+	const tools = await findRunners(dirs);
+	return agents.filter((a) => !separateOrLegacy.has(a.id)).map((agent) => offer(agent, tools, target));
+}
+
+export async function directory(dataDir: string): Promise<Listing> {
+	const snapshot = await loadRegistry(dataDir).catch(() => undefined);
+	if (!snapshot) return { status: "offline", entries: [] };
+	const rows = await offers(snapshot.agents);
+	return { status: snapshot.stale ? "cached" : "current", entries: rows.map((r) => r.entry) };
+}
+
+async function resolve(input: Program, dataDir: string) {
+	const id = input.command.slice("registry:".length);
+	const dirs = directories();
+	const known = local.get(id);
+	const file = known && (await find(known.command, dirs));
+	if (known && file) return installed(known, file);
+	if (separateOrLegacy.has(id)) return;
+	const { agents } = await loadRegistry(dataDir);
+	const agent = agents.find((a) => a.id === id);
+	if (agent) return offer(agent, await findRunners(dirs), platform);
+}
+
+async function executable(plan: Plan, root: string) {
+	if ("file" in plan) return plan.file;
+	if ("binary" in plan) return installBinary(path.join(root, "binaries"), plan.binary);
+	return installPackage(path.join(root, "packages"), plan.pkg, plan.runner);
+}
+
+function matchesLabel(label: string, base: string) {
+	return (
+		label === base || (label.startsWith(`${base} `) && /^(?:[2-9]|[1-9]\d{1,5})$/.test(label.slice(base.length + 1)))
+	);
+}
+
+export function selectedPlan(input: Program, row: ReturnType<typeof offer> | undefined) {
 	if (
-		!run ||
-		input.label !== entry.label ||
-		input.args.length !== 3 ||
-		input.args[0] !== entry.version ||
-		input.args[1] !== entry.state ||
-		input.args[2] !== entry.source
+		!row?.plan ||
+		input.command !== `registry:${row.entry.id}` ||
+		!matchesLabel(input.label, row.entry.label) ||
+		input.args.length !== 1 ||
+		input.args[0] !== row.entry.key
 	)
 		throw new Error("The ACP installation source changed. Reopen the directory and choose the agent again.");
-	const command = await run(path.join(dataDir, "geminixiang.acp"));
-	const env = Object.entries(recipe.env).map(([key, value]) => `${key}=${value}`);
+	return row.plan;
+}
+
+export async function prepare(input: Program, dataDir: string): Promise<Program> {
+	const plan = selectedPlan(input, await resolve(input, dataDir));
+	const command = await executable(plan, path.join(dataDir, "geminixiang.acp"));
+	const env = Object.entries(plan.env ?? {}).map(([key, value]) => `${key}=${value}`);
 	return env.length
-		? { label: recipe.label, command: "/usr/bin/env", args: [...env, command, ...recipe.args] }
-		: { label: recipe.label, command, args: recipe.args };
+		? { label: input.label, command: "/usr/bin/env", args: [...env, command, ...plan.args] }
+		: { label: input.label, command, args: plan.args };
 }

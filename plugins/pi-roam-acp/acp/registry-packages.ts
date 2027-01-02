@@ -16,21 +16,21 @@ import {
 } from "node:fs/promises";
 import path from "node:path";
 
-type Distribution = { kind: "npx" | "uvx"; package: string };
+export type Distribution = { kind: "npx" | "uvx"; package: string };
 type Pin = { kind: Distribution["kind"]; name: string; version: string; spec: string };
 const installing = new Map<string, Promise<string>>();
 const npmPin = /^((?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*)@([0-9]+\.[0-9]+\.[0-9]+)$/;
 const uvPin = /^([a-zA-Z0-9]+(?:[._-][a-zA-Z0-9]+)*)(?:==|@)([0-9]+\.[0-9]+\.[0-9]+)$/;
 
-function pinned({ kind, package: spec }: Distribution): Pin {
-	if (typeof spec !== "string" || spec.length > 256) throw new Error("Invalid registry package.");
+export function packagePin({ kind, package: spec }: Distribution): Pin | undefined {
+	if (typeof spec !== "string" || spec.length > 256) return;
 	const match = kind === "npx" ? npmPin.exec(spec) : kind === "uvx" ? uvPin.exec(spec) : null;
 	if (
 		!match ||
 		spec.includes("..") ||
 		match[2].split(".").some((number) => !Number.isSafeInteger(Number(number)) || String(Number(number)) !== number)
 	)
-		throw new Error("Expected a registry package pinned to an exact x.y.z version.");
+		return;
 	const [, name, version] = match;
 	return { kind, name, version, spec: kind === "npx" ? spec : `${name}==${version}` };
 }
@@ -198,7 +198,8 @@ async function install(key: string, pin: Pin, runner: string) {
 }
 
 export async function installPackage(root: string, distribution: Distribution, runner: string): Promise<string> {
-	const pin = pinned(distribution);
+	const pin = packagePin(distribution);
+	if (!pin) throw new Error("Expected a registry package pinned to an exact x.y.z version.");
 	if (!path.isAbsolute(root) || !path.isAbsolute(runner))
 		throw new Error("The package root and runner must be absolute paths.");
 	await mkdir(root, { recursive: true, mode: 0o700 });

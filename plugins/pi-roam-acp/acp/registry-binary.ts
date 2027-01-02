@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 export type Binary = { archive: string; cmd: string; sha256: string };
 const downloadLimit = 512 * 1024 * 1024;
 const binaryLimit = 2 * downloadLimit;
-const packed = /\.(?:tar\.gz|tar\.bz2|zip)$/i;
+const packed = /\.(?:tar\.gz|tar\.bz2|tgz|tbz2|zip)$/i;
 const digest = /^[a-f0-9]{64}$/i;
 const installing = new Map<string, Promise<string>>();
 

@@ -1,9 +1,3 @@
-import { AgentDirectory } from "./directory.ts";
-import { directory, prepare } from "../acp/registry.ts";
-import { acpPlugin } from "../plugin.ts";
-import { method } from "@earendil-works/pi-roam/v1";
-import { admitOwner, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
-import type { ModelsRefreshedAt } from "@earendil-works/pi-roam/v1/providers";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -13,17 +7,21 @@ import {
 	type Ctx,
 	epochNow,
 	type FacetHost,
-	type FacetSelf,
+	method,
 	forbidden,
 	invalid,
 	type PiRoamPrincipal,
 	type PersonId,
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
+import type { ModelsRefreshedAt } from "@earendil-works/pi-roam/v1/providers";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
-import { OneThing, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
+import { admitOwner, OneThing, ServerRuntime, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { checkMachine, machineAnswer } from "@earendil-works/pi-roam/v1/server/environments";
 import { modelDefinition, type ModelDefinitionSource } from "@earendil-works/pi-roam/v1/server/providers";
+import { AgentDirectory, combine } from "./directory.ts";
+import { directory, installedAgents, prepare } from "../acp/registry.ts";
+import { acpPlugin } from "../plugin.ts";
 import { AgentChat, optionOf } from "../acp/chat-client.ts";
 import { customCommand } from "../acp/machine.ts";
 import { pipeTo } from "../acp/process-pipe.ts";
@@ -117,8 +115,23 @@ const Installer = acpPlugin.local("installer", {
 	params: {},
 	members: { resolve: method(Program, Program) },
 });
-export function serveCustom(host: FacetHost<PiRoamPrincipal>, _self: FacetSelf): void {
-	host.serve(AgentDirectory, () => ({ list: async () => directory() }), { admit: admitOwner });
+export function serveCustom(host: FacetHost<PiRoamPrincipal>): void {
+	host.serve(
+		AgentDirectory,
+		(_params, _principal, _grant, object) => {
+			const runtime = object.registry(ServerRuntime);
+			const browse = () => directory(runtime.value.dataDir);
+			return {
+				installed: () => installedAgents(),
+				browse,
+				list: async () => {
+					const [installed, available] = await Promise.all([installedAgents(), browse()]);
+					return combine(installed, available).entries.map(({ key: _key, ...entry }) => entry);
+				},
+			};
+		},
+		{ admit: admitOwner, accepts: { 1: {} } },
+	);
 	host.serve(Installer, (_params, object) => {
 		const runtime = object.registry(ServerRuntime);
 		return {
