@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.3]
+
+- Keep voice calls connected to their original session when the panel closes or you switch chats. Reopen captions, mute or hang up from the call bar. Minimized calls still use the microphone and may incur charges.
+
 ## [0.6.2]
 
 - Let Gemini detect speech without forcing a locale. Distinguish WebSocket handshake, setup and in-call disconnects with the close code and a safe explanation.

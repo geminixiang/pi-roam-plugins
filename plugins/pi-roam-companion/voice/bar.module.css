@@ -1,0 +1,36 @@
+.bar,
+.show {
+	display: flex;
+	align-items: center;
+	gap: 0.25rem;
+}
+.bar {
+	border-radius: 2rem;
+	background: var(--semantic-color-background-fill-secondary);
+	padding-inline: 0.625rem 0.125rem;
+	color: var(--semantic-color-text-primary);
+}
+.show {
+	background: none;
+	border: none;
+	color: inherit;
+	font: var(--semantic-typography-ui-secondary);
+	padding: 0;
+	min-block-size: 2rem;
+	cursor: pointer;
+}
+.dot {
+	inline-size: 0.5rem;
+	block-size: 0.5rem;
+	border-radius: 50%;
+	background: var(--semantic-color-text-secondary);
+}
+.dot[data-live] {
+	background: var(--semantic-color-text-positive);
+}
+.name {
+	max-width: min(26vw, 12rem);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}

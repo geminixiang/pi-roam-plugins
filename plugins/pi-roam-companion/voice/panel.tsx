@@ -1,6 +1,7 @@
 import { Button, Dropdown, Field, Input } from "@earendil-works/elanor-react";
 import { ErrorLine, useMessages, usePopup } from "@earendil-works/pi-roam/v1/web";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import type { transcript } from "./captions.ts";
 import { signup } from "./links.ts";
 import { voiceMessages } from "./messages.ts";
 import styles from "./panel.module.css";
@@ -14,11 +15,12 @@ export type PanelProps = {
 	pending: number;
 	error: string;
 	busy: boolean;
-	captions: readonly { speaker: "user" | "assistant"; text: string }[];
+	captions: ReturnType<typeof transcript>;
 	choose: (v: Vendor) => void;
 	save: (key: string, workspace: string) => void;
 	start: () => void;
 	hangup: () => void;
+	minimize: () => void;
 	mute: () => void;
 };
 
@@ -85,6 +87,9 @@ export function Panel(props: PanelProps) {
 				</>
 			) : (
 				<>
+					<Button data-voice-minimize="" hierarchy="secondary" onClick={props.minimize}>
+						{t("minimize")}
+					</Button>
 					<p className={styles.note}>{t("change")}</p>
 					<CallControls {...props} />
 					{status === "active" ? <Captions key={vendor} captions={props.captions} /> : null}
@@ -244,7 +249,8 @@ function CallControls({ status, muted, mute, hangup, pending }: PanelProps) {
 	);
 }
 
-function Captions({ captions }: Pick<PanelProps, "captions">) {
+function Captions({ captions: source }: Pick<PanelProps, "captions">) {
+	const captions = useSyncExternalStore(source.subscribe, source.snapshot);
 	const { t } = useMessages(voiceMessages);
 	const box = useRef<HTMLElement>(null);
 	const follow = useRef(true);

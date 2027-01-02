@@ -48,9 +48,11 @@ export const voiceMessages = companionPlugin.messages(
 			muted: "Microphone muted",
 			active: "In call",
 			connecting: "Connecting…",
-			change: "Switching services ends this call.",
+			dismiss: "Dismiss",
+			minimize: "Minimize and keep talking",
+			change: "Closing this panel keeps the call connected to this agent. Switching voice services ends it.",
 			disclosure: (vendor: string) =>
-				`${vendor} receives your microphone audio and the agent’s replies to requests you pass along. Charges may apply.`,
+				`${vendor} receives your microphone audio and the agent’s replies to requests you pass along. Closing the panel keeps the call and billing active until you hang up.`,
 			authority:
 				"The voice model only relays requests. The main agent in this conversation acts with its existing permissions.",
 			pending: (n: number) =>
@@ -102,8 +104,11 @@ export const voiceMessages = companionPlugin.messages(
 			muted: "麥克風已靜音",
 			active: "通話中",
 			connecting: "連線中…",
-			change: "切換語音服務會掛斷目前的通話。",
-			disclosure: (vendor: string) => `${vendor} 會收到麥克風音訊和 Agent 對交辦事項的回覆，可能產生費用。`,
+			dismiss: "關閉",
+			minimize: "收起並繼續通話",
+			change: "關閉面板或切換對話仍會與原 Agent 通話。切換語音服務會掛斷。",
+			disclosure: (vendor: string) =>
+				`${vendor} 會收到麥克風音訊和 Agent 對交辦事項的回覆，收起面板後仍會通話並可能持續計費，請按掛斷結束。`,
 			authority: "語音模型只負責傳話。實際工作由目前對話的主 Agent 依原有權限執行。",
 			pending: (n: number) => `正在等 Agent 的 ${n} 則回覆，你可以繼續說話。`,
 			captions: "本次通話字幕",
