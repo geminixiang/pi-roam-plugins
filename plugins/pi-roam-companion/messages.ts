@@ -2,11 +2,10 @@ import { companionPlugin } from "./plugin.ts";
 export const messages = companionPlugin.messages({
 	en: {
 		title: "Companion",
-		nickname: "Voice nickname",
+		nickname: "Nickname",
 		nicknameHint: "Only you use this name. It won’t rename the chat.",
 		nicknameSave: "Save nickname",
 		nicknameClear: "Clear nickname",
-		nicknameReserved: "Voice calls use this word to refer to an agent. Choose another name.",
 		nicknameInvalid: "Use up to 32 characters, including a letter, number or emoji. Avoid control characters.",
 		greet: "Tap to say hello",
 		motion: "Animate",
@@ -46,11 +45,10 @@ export const messages = companionPlugin.messages({
 	},
 	"zh-Hant": {
 		title: "對話夥伴",
-		nickname: "語音暱稱",
-		nicknameHint: "通話時可以這樣稱呼它。只有你看得到，不會更改對話名稱。",
+		nickname: "暱稱",
+		nicknameHint: "只有你看得到，不會更改對話名稱。",
 		nicknameSave: "儲存暱稱",
 		nicknameClear: "清除暱稱",
-		nicknameReserved: "這是通話中的保留稱呼，請換個名字。",
 		nicknameInvalid: "請用 32 個字元以內的暱稱，包含文字、數字或表情符號，不能有控制字元。",
 		greet: "點一下打招呼",
 		motion: "播放動畫",

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.1]
+
+- Make Nickname a personal Companion setting. Show it alongside the original title on mascot hover. Handle conflicts with terms like “Pi” in voice routing, not when naming a companion.
+
 ## [0.7.0]
 
 - Start a global voice call from a new or existing chat. Address unshared agents by personal nickname, mascot or full title in the same call. Show routing and reply receipts and refuse ambiguous destinations. Keep the original voice contract and existing keys.

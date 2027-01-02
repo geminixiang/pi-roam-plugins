@@ -8,17 +8,22 @@ When the desktop sidebar is collapsed, pinned sessions with companions stay belo
 
 桌面收合側欄時，搜尋下方會依照 Pi 已載入的釘選順序顯示夥伴。點圖案可切換對話，滑鼠移上去可看名稱。
 
+## Nicknames · 暱稱
+
+在側欄 **⋯ → 對話夥伴** 為任何對話取暱稱。這是個人設定，不會改變原名，也不需要吉祥物或語音服務。將滑鼠移到頭像上可查看暱稱和原名。
+
+Set or clear a personal **Nickname** in **⋯ → Companion**. The original chat title stays unchanged. Hover over a mascot to see both names. A nickname remains when you change or remove the mascot. Companion owns this per-person, per-session mark. Voice reads it alongside other ways to address an agent; call-specific words do not restrict what you can save.
+
 ## Voice calls · 語音通話
 
 從新對話或主對話按輸入列的**波形**，選擇語音服務，儲存金鑰後開始通話。不用先選吉祥物。收起面板或切換畫面不會掛斷，也不會更改預設對象。收起或靜音仍可能計費。
 
-- **取暱稱：** 側欄對話選單 **⋯ → 對話夥伴**，輸入好唸的名字並儲存。不會改動原本的對話名稱，也不需要點頭像指定收件人。
 - **跨對話傳話：**「狐狸，進度如何？」、「阿橘，幫我整理今天的待辦。」每次說一個收件人，等回覆期間仍能問另一個。可以用暱稱、吉祥物或完整對話名稱。重名、找不到或收件人不明時不傳送，請改用唯一的稱呼再說一次。
 - **預設對象：** 從主對話開始時，「Pi」指發起通話的主 Agent。從新對話開始時沒有預設，請直接點名。「再問他」指本次通話上一次指定的對象，不是最新回覆的人。GPT-Live 或 Gemini 手動轉交請以「狐狸，……」或「Pi，……」開頭，確認逐字稿中的稱呼後有逗號或冒號。
 
 As Pi owner, use the waveform in a new chat (no default recipient) or in a main conversation (its agent is the default “Pi”). Use HTTPS or localhost, allow the microphone, and keep the page open. An existing tab may need a reload for the audio security policy. No key or microphone is needed for mascots. Dictation is separate.
 
-**Names and routing.** Set a personal nickname in **⋯ → Companion** with or without a mascot. Changing or removing the mascot leaves the nickname intact. Try “Fox, what changed?” then “Rabbit, please check the build.” Use one recipient per request. Gemini, Grok and Qwen receive a tool with a recipient field. GPT-Live transcript delegation and manual Gemini forwarding need an explicit name prefix with a comma or colon; a missing or unclear address can require repetition. An explicit reference to the previous contact follows the last addressed session ID, not whichever agent answered most recently. The panel shows who is being contacted and separate reply receipts.
+**Routing.** Try “Fox, what changed?” then “Rabbit, please check the build.” Use one recipient per request. Gemini, Grok and Qwen receive a tool with a recipient field. GPT-Live transcript delegation and manual Gemini forwarding need an explicit name prefix with a comma or colon; a missing or unclear address can require repetition. An explicit reference to the previous contact follows the last addressed session ID, not whichever agent answered most recently. The panel shows who is being contacted and separate reply receipts.
 
 The browser resolves the spoken name locally against visible, unarchived session titles, personal nicknames and mascot names. It does not upload a roster or use fuzzy matching. Matching ignores case and whitespace. Duplicate or unknown names do not fall back to the default. The server checks the recipient’s current access before sending and again before returning results. Use unique names: a voice provider can still misrecognize speech or select the wrong name. A single voice provider can hear replies from different conversations within this call. End the call before changing privacy contexts.
 

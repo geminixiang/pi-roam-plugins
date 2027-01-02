@@ -1,18 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { anyOf, checkValue, marked, PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
-import {
-	Avatar,
-	avatarChange,
-	avatars,
-	ChosenSessions,
-	Nickname,
-	nicknameChange,
-	nicknameOf,
-	normalizeName,
-	reservedNickname,
-	VoiceSessions,
-} from "../contract.ts";
+import { Avatar, avatarChange, avatars, ChosenSessions, Nickname, nicknameChange, nicknameOf } from "../contract.ts";
 
 it("selects every stored avatar but not the removal fallback", () => {
 	assert.deepEqual(ChosenSessions.spec.where, anyOf(...avatars.map((slug) => marked(Avatar, slug))));
@@ -42,12 +31,6 @@ it("keeps the first row stable and adds five different companions", () => {
 	assert.equal(new Set(avatars).size, avatars.length);
 });
 
-it("includes sessions without mascots only in the voice selection", () => {
-	assert.deepEqual(VoiceSessions.spec.rows, ChosenSessions.spec.rows);
-	assert.equal(VoiceSessions.spec.depth, "below");
-	assert.equal(VoiceSessions.spec.where, undefined);
-});
-
 it("stores only a personal nickname and keeps avatar changes independent", () => {
 	const marks: Record<string, string> = {};
 	const change = nicknameChange(PI_WORKSPACE, "  小鹿 👩🏼‍🔧  ");
@@ -70,8 +53,7 @@ it("stores only a personal nickname and keeps avatar changes independent", () =>
 	assert.equal(marks[Avatar.name], "cat");
 });
 
-it("normalizes voice references and excludes reserved names when saving and reading", () => {
-	assert.equal(normalizeName("Ａ b　Ｃ"), "abc");
+it("keeps nicknames independent of other features’ vocabulary", () => {
 	for (const name of [
 		"Ｐ ｉ",
 		"派",
@@ -100,11 +82,9 @@ it("normalizes voice references and excludes reserved names when saving and read
 		"這個",
 		"那個",
 	]) {
-		assert.ok(reservedNickname(name), name);
-		assert.throws(() => nicknameChange(PI_WORKSPACE, name));
-		assert.equal(nicknameOf({ [Nickname.name]: name }), "");
+		const change = nicknameChange(PI_WORKSPACE, name);
+		assert.equal(nicknameOf({ [change.mark]: change.value }), name);
 	}
-	assert.equal(reservedNickname("Piper"), false);
 });
 
 it("rejects invisible controls and oversize input without truncating emoji sequences", () => {

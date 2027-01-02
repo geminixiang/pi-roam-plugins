@@ -1,5 +1,9 @@
 import { sessionOf, type SessionId, type WorkspaceId, type SelectionRow } from "@earendil-works/pi-roam/v1";
-import { Avatar, avatars, nicknameOf, normalizeName } from "../contract.ts";
+import { Avatar, avatars, nicknameOf } from "../contract.ts";
+
+export function normalizeName(value: string) {
+	return value.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
+}
 
 const animalNames: Record<(typeof avatars)[number], string[]> = {
 	sprout: ["嫩芽", "小芽", "小草", "芽芽"],
@@ -52,15 +56,16 @@ export function resolve(
 	const key = normalizeName(spoken);
 	if (!key) return "missingTarget";
 	const { names, identities } = directory;
+	const match = names.get(key);
 	let session: SessionId | undefined;
 	if (origin.test(key)) session = first;
 	else if (previous.test(key)) session = last?.session;
 	else {
-		const match = names.get(key);
 		if (match === null) return "multipleTargets";
 		if (!match) return "unknownTarget";
 		session = match;
 	}
+	if (match !== undefined && match !== session) return "multipleTargets";
 	if (!session) return "missingTarget";
 	const person = identities.get(session);
 	if (!person) return "unknownTarget";

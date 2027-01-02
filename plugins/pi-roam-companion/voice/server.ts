@@ -2,11 +2,13 @@ import {
 	invalid,
 	type Ctx,
 	type FacetHost,
+	type FacetSelf,
 	type Implementation,
 	type PiRoamPrincipal,
 	type SessionId,
 } from "@earendil-works/pi-roam/v1";
-import { admitOwner } from "@earendil-works/pi-roam/v1/server";
+import { pcmPath, pcmSource } from "./pcm.ts";
+import { Http, admitOwner } from "@earendil-works/pi-roam/v1/server";
 import { Voice, VoiceHub } from "./contract.ts";
 import { voiceKeys, serveVoiceKeys } from "./keys.ts";
 import { serveRelay, relay, voiceMain } from "./relay.ts";
@@ -44,7 +46,22 @@ function account(
 	};
 }
 
-export function serveVoice(host: FacetHost<PiRoamPrincipal>) {
+export function serveVoice(host: FacetHost<PiRoamPrincipal>, facet: FacetSelf) {
+	facet.contribute(Http, {
+		scripts: [pcmPath],
+		csp: { "connect-src": ["wss://generativelanguage.googleapis.com", "wss://api.grok.com"] },
+		routes: {
+			[`GET ${pcmPath}`]: {
+				public: true,
+				handler: async () => ({
+					kind: "bytes",
+					mime: "text/javascript",
+					size: pcmSource.byteLength,
+					read: async (offset, length) => pcmSource.subarray(offset, offset + length),
+				}),
+			},
+		},
+	});
 	serveVoiceKeys(host);
 	serveRelay(host);
 	host.serve(

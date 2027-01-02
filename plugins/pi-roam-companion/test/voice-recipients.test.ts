@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
-import { Avatar, Nickname } from "../contract.ts";
+import { VoiceSessions } from "../voice/contract.ts";
+import { Avatar, Nickname, ChosenSessions } from "../contract.ts";
 import { recipients, resolve, spokenAddress } from "../voice/recipients.ts";
 
 function chat(id: string, name: string, avatar = "", nickname = "") {
@@ -52,4 +53,16 @@ it("requires an explicit address for transcript-only delegation, never an incide
 		assert.equal(spokenAddress(prefix + "不要部署。"), "狐狸");
 	assert.equal(spokenAddress("幫我查昨天狐狸在做什麼"), "");
 	assert.equal(spokenAddress("ask House, what changed?"), "House");
+});
+
+it("includes sessions without mascots only in the voice selection", () => {
+	assert.deepEqual(VoiceSessions.spec.rows, ChosenSessions.spec.rows);
+	assert.equal(VoiceSessions.spec.depth, "below");
+	assert.equal(VoiceSessions.spec.where, undefined);
+});
+
+it("does not silently route a nickname that conflicts with a call reference", () => {
+	const list = recipients([fox, chat("b", "Beta", "", "Pi")]);
+	assert.equal(resolve(list, ids.session("a"), undefined, "Pi"), "multipleTargets");
+	assert.equal(resolve(list, undefined, undefined, "Pi"), "multipleTargets");
 });

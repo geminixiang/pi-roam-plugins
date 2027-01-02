@@ -1,7 +1,7 @@
 import { PI_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { useSelection, useAction } from "@earendil-works/pi-roam/v1/web";
 import { useEffect, useMemo } from "react";
-import { VoiceSessions } from "../contract.ts";
+import { VoiceSessions } from "./contract.ts";
 import { recipients } from "./recipients.ts";
 
 export function useRecipients() {

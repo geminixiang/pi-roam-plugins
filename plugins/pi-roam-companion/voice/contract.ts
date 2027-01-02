@@ -1,3 +1,4 @@
+import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { arr, method, obj, oneOf, Server, SessionId, str } from "@earendil-works/pi-roam/v1";
 import { companionPlugin } from "../plugin.ts";
 
@@ -25,4 +26,10 @@ export const VoiceHub = companionPlugin.remote("voice-hub", {
 	admission: obj({}),
 	state: {},
 	methods: { ...account, relay: method(obj({ session: SessionId, ...turn }), str()) },
+});
+
+export const VoiceSessions = companionPlugin.selection("voice-sessions", {
+	kinds: [SessionWorkspace],
+	depth: "below",
+	sort: [{ by: "touchedAt", dir: "desc" }],
 });

@@ -36,28 +36,9 @@ export const Nickname = companionPlugin.mark(
 	"",
 );
 
-export const VoiceSessions = companionPlugin.selection("voice-sessions", {
-	kinds: [SessionWorkspace],
-	depth: "below",
-	sort: [{ by: "touchedAt", dir: "desc" }],
-});
-
-export function normalizeName(value: string) {
-	return value.normalize("NFKC").replace(/\s+/gu, "").toLowerCase();
-}
-
-export function reservedNickname(value: string) {
-	const name = normalizeName(value).replace(/[\p{P}\p{M}]/gu, "");
-	return /^(?:pi|π|派|piroam|agent|main|mainagent|主代理|主代理人|主agent|背後的agent|目前|當前|当前|現在|现在|這個|这个|這裡|剛才|剛剛|剛才那個|剛剛那個|刚才|刚刚|刚才那个|刚刚那个|上一個|上一个|上次|那個|那个|他|她|它|祂|你|我|ta|current|default|previous|last|this|that|him|her|it)(?:的?(?:agent|對話|对话|代理|session|chat))?$/u.test(
-		name,
-	);
-}
-
 export function validNickname(value: string) {
 	return (
-		!checkValue(Nickname.schema, value) &&
-		/[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value) &&
-		!reservedNickname(value)
+		!checkValue(Nickname.schema, value) && /[\p{L}\p{N}\p{Extended_Pictographic}\p{Regional_Indicator}]/u.test(value)
 	);
 }
 
