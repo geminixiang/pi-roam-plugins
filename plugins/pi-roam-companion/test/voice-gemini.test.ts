@@ -1,0 +1,153 @@
+import assert from "node:assert/strict";
+import { it } from "node:test";
+import { setImmediate } from "node:timers/promises";
+import { authorize } from "../voice/gemini-server.ts";
+import { gemini } from "../voice/gemini.ts";
+import { instructions } from "../voice/prompt.ts";
+import type { Call } from "../voice/types.ts";
+
+const token = "auth_tokens/short+token=";
+it("constrains a single-use Gemini Live token on the server and never returns upstream credentials or errors", async (t) => {
+	const responses = [
+		Response.json({ name: token, other: "private" }),
+		new Response("private", { status: 403 }),
+		Response.json({ name: "private" }),
+		Response.json({ name: "auth_tokens/private" }),
+		Response.json({ error: "private" }),
+		new Response("private"),
+	];
+	const fetcher = t.mock.method(globalThis, "fetch", () => responses.shift());
+	assert.equal(await authorize("private", "", ""), token);
+	const [url, init] = fetcher.mock.calls[0].arguments;
+	assert.equal(url, "https://generativelanguage.googleapis.com/v1beta/auth_tokens");
+	assert.equal(init?.method, "POST");
+	assert.equal(init?.redirect, "error");
+	assert.ok(init?.signal);
+	assert.equal(new Headers(init.headers).get("x-goog-api-key"), "private");
+	assert.ok(typeof init.body === "string");
+	const body = JSON.parse(init.body);
+	assert.equal(body.uses, 1);
+	const setup = body.bidiGenerateContentSetup;
+	assert.equal(setup.model, "models/gemini-live-1");
+	assert.equal(setup.systemInstruction.parts[0].text, instructions);
+	assert.equal(setup.generationConfig.speechConfig.languageCode, "zh-Hant");
+	assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
+	assert.deepEqual(setup.inputAudioTranscription, {});
+	assert.deepEqual(setup.outputAudioTranscription, {});
+	assert.partialDeepStrictEqual(setup.tools, [
+		{ functionDeclarations: [{ name: "relay", behavior: "NON_BLOCKING" }] },
+	]);
+	while (responses.length)
+		await assert.rejects(authorize("private", "", ""), { message: "Gemini Live authorization failed." });
+});
+
+async function fixture() {
+	const controller = new AbortController();
+	const result = Promise.withResolvers<string>();
+	const sent: object[] = [];
+	const send = (payload: object) => {
+		sent.push(payload);
+	};
+	const requests: string[][] = [];
+	const heard: string[] = [];
+	let mic!: (data: string) => void;
+	let receive!: (event: Record<string, unknown>) => void;
+	const call: Call = {
+		signal: controller.signal,
+		stream: {} as MediaStream,
+		authorize: async (offer) => {
+			assert.equal(offer, "");
+			return token;
+		},
+		ready: () => heard.push("ready"),
+		caption: (who, text) => heard.push(`${who}:${text}`),
+		fail: (message) => {
+			heard.push(message);
+			controller.abort();
+		},
+		relay: (id, message) => {
+			requests.push([id, message]);
+			return result.promise;
+		},
+	};
+	await gemini(
+		async (_call, input, output, chunk) => {
+			assert.deepEqual([input, output], [16000, 24000]);
+			mic = chunk;
+			return { play: (data) => heard.push(`play:${data}`), clear: () => heard.push("clear") };
+		},
+		(_call, url, protocols, event, open) => {
+			assert.equal(
+				url,
+				`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(token)}`,
+			);
+			assert.deepEqual(protocols, []);
+			receive = (data) => event(data, send);
+			open(send);
+			return { send };
+		},
+	)(call);
+	const relay = (id: string, message: unknown) =>
+		receive({ toolCall: { functionCalls: [{ id, name: "relay", args: { message } }] } });
+	return { controller, result, sent, requests, heard, mic, receive, relay };
+}
+
+it("waits for setupComplete, keeps audio flowing while the agent works, and speaks the complete result when idle", async () => {
+	const f = await fixture();
+	f.mic("early");
+	assert.deepEqual(f.sent, [{ setup: { model: "models/gemini-live-1" } }]);
+	f.receive({ setupComplete: {} });
+	f.receive({ setupComplete: {} });
+	const text = "請查進度，不要部署。";
+	f.receive({ serverContent: { inputTranscription: { text } } });
+	f.relay("first", text);
+	f.relay("first", text);
+	f.relay("repeat", text);
+	assert.deepEqual(f.requests, [["first", text]]);
+	f.mic("mic");
+	assert.deepEqual(f.sent.at(-1), { realtimeInput: { audio: { data: "mic", mimeType: "audio/pcm;rate=16000" } } });
+	const modelTurn = { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "abc" } }] };
+	f.receive({ serverContent: { modelTurn, outputTranscription: { text: "收到" } } });
+	f.receive({ serverContent: { modelTurn, interrupted: true, inputTranscription: { text: "等等" } } });
+	assert.deepEqual(f.heard, ["ready", `user:${text}`, "assistant:收到", "play:abc", "user:等等", "clear"]);
+	f.relay("duplicate-after-interruption", text);
+	assert.equal(f.requests.length, 1);
+	const result = "全文".repeat(30000);
+	f.result.resolve(result);
+	await setImmediate();
+	assert.deepEqual(f.sent.at(-1), {
+		toolResponse: {
+			functionResponses: [{ name: "relay", id: "first", response: { result }, scheduling: "WHEN_IDLE" }],
+		},
+	});
+});
+
+it("refuses malformed requests and returns a generic tool error without dropping the call", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	f.relay("invalid", {});
+	f.relay("first", "確認");
+	f.result.reject(new Error("private"));
+	await setImmediate();
+	assert.deepEqual(f.requests, [["first", "確認"]]);
+	assert.doesNotMatch(JSON.stringify(f.sent), /private/);
+	assert.partialDeepStrictEqual(f.sent.at(-1), {
+		toolResponse: { functionResponses: [{ id: "first", scheduling: "WHEN_IDLE" }] },
+	});
+	assert.match(JSON.stringify(f.sent.at(-1)), /error/);
+	assert.equal(f.controller.signal.aborted, false);
+});
+
+it("sanitizes server failures and suppresses late relay replies and microphone frames after abort", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	f.relay("first", "確認");
+	f.receive({ error: { message: "private" } });
+	assert.deepEqual(f.heard, ["ready", "Gemini Live request failed."]);
+	f.result.resolve("late");
+	f.mic("late");
+	f.relay("late", "late");
+	await setImmediate();
+	assert.equal(f.sent.length, 1);
+	assert.equal(f.requests.length, 1);
+});

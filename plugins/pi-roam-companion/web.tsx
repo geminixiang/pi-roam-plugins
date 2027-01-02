@@ -1,3 +1,6 @@
+import { composerPart } from "@earendil-works/pi-roam/v1/web/transcript";
+import { VoiceButton } from "./voice/button.tsx";
+import { voiceMessages } from "./voice/messages.ts";
 import { Button } from "@earendil-works/elanor-react";
 import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
@@ -27,7 +30,8 @@ type Target = { id: WorkspaceId; name: string };
 const sheetName = "geminixiang.companion.avatar";
 export default defineFacet((_host, self) => {
 	let show: ((target: Target) => void) | undefined;
-	self.contribute(Translations, messages.translations);
+	self.contribute(Translations, [...messages.translations, ...voiceMessages.translations]);
+	composerPart(self, { slot: "controls", part: companionPlugin.id("voice"), component: VoiceButton });
 	self.contribute(CodingRailActions, [
 		{
 			id: companionPlugin.id("choose"),

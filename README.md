@@ -5,7 +5,7 @@ Plugins for [Pi Roam](https://pi.dev/roam).
 | Plugin                                               | What it does                                                                                     |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
 | [Mochi](plugins/pi-roam-mochi)                       | A soft, round theme, in light and dark                                                           |
-| [Companion](plugins/pi-roam-companion)               | Optional personal mascots and live status on session rows                                        |
+| [Companion](plugins/pi-roam-companion)               | Session mascots, live status and optional voice calls to the main agent                          |
 | [Subagent Reuse](plugins/pi-roam-reuse)              | Find native helpers by prior assignments and reports, including archived conversations           |
 | [ACP agents](plugins/pi-roam-acp)                    | Choose ACP agents by name in native chat and subagents                                           |
 | [Connectors](plugins/pi-roam-connectors)             | Notion, Linear, Sentry and more, from cards                                                      |

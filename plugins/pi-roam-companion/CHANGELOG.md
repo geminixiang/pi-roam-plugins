@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.0]
+
+- Add optional voice calls to an unshared main conversation. Choose Gemini, OpenAI, Grok or Qwen, use Pi Secrets for credentials, and relay requests to the existing agent without granting the voice model machine tools.
+
 ## [0.5.2]
 
 - Keep pinned companions below Search when the desktop sidebar is collapsed. Select one to open its session.

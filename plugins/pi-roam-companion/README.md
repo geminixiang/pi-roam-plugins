@@ -8,6 +8,27 @@ When the desktop sidebar is collapsed, pinned sessions with companions stay belo
 
 桌面收合側欄時，搜尋下方會依照 Pi 已載入的釘選順序顯示夥伴。點圖案可切換對話，滑鼠移上去可看名稱。
 
+## Voice calls · 語音通話
+
+在只有你能讀取的主對話按輸入列的**波形**，選擇服務，點「取得 API 金鑰」，回到通話面板儲存金鑰，再按「開始通話」。不用先選吉祥物。語音夥伴可以閒聊。想讓 Agent 工作時，明確說「請轉告目前的 Agent：……」。這不是聽寫，也不會自動選擇其他對話。
+
+As the Pi owner, open the waveform in the main composer of an unshared session. Use HTTPS or localhost, allow the microphone, and keep the page open. After a hot update reload the page once for the audio security policy. No key, mic or voice account is needed for mascots. The dictation microphone remains separate.
+
+| Service                      | Setup                                                                                                                                          | Audio path                          | Charges                                                                                                                                        |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gemini Live 1                | [Google AI Studio](https://aistudio.google.com/api-keys)                                                                                       | Live WebSocket, single-use token    | [Free tier and usage pricing](https://ai.google.dev/gemini-api/docs/pricing#gemini-live-1). Review data-use terms before using a free project. |
+| GPT-Live 1.2                 | [OpenAI API keys](https://platform.openai.com/api-keys)                                                                                        | WebRTC, client delegation           | [Live duration](https://developers.openai.com/api/docs/pricing#live-session-duration), billed separately from ChatGPT.                         |
+| Grok Voice 3.0               | [xAI API keys](https://console.x.ai/team/default/api-keys)                                                                                     | Realtime WebSocket, temporary token | [Speech-to-speech and text input](https://docs.grok.com/developers/pricing#voice-pricing).                                                     |
+| Qwen 3.8 Omni Flash Realtime | [Alibaba Cloud Model Studio](https://modelstudio.console.alibabacloud.com/ap-southeast-1/settings/api-key) and matching Singapore workspace ID | WebRTC                              | [Model Studio](https://www.alibabacloud.com/help/en/model-studio/model-pricing) bills audio, text and repeated context.                        |
+
+Save one key per provider in the call panel, never in chat. Pi Secrets stores it on the host. **Manage key** replaces or removes the saved key; this does not revoke it at the provider. Saving does not test access or launch a call. Credentials, region, quota and model availability are provider-specific. Switching providers ends the call. Start again to use the new provider; the plugin does not transfer the previous voice transcript.
+
+The microphone streams directly to the chosen provider. The server exchanges SDP for WebRTC or obtains a temporary token; it does not proxy audio. The provider receives the agent’s final text for relayed requests. It is not given machine tools, tool results or a copy of the session history. A reply can still contain details from that history. Use a separate unshared session and non-sensitive tasks to try it. Partial or incorrect speech recognition is possible, including missing negations. GPT-Live sends delegation IDs, not a complete task, so the bridge aligns transcript fragments by time and may ask for repetition. Captions are for this call only; relayed messages and agent answers stay in the normal Pi conversation.
+
+The bridge sends a plugin-authored follow-up to the current main agent, not an approval. That agent retains its existing capabilities, including any automatic approvals already enabled. Wait for real results; if Pi asks for approval, use its normal controls. Shared or archived conversations, subagent tabs, and ambiguous combined answers are not supported. You can keep speaking while the agent works. **Mute** silences the microphone, not billing. **End call** or close the sheet to disconnect. This does not cancel submitted work. Dropped connections require a new call; no automatic replay or paid reconnect. The host agent’s normal model charges are separate.
+
+The provider protocols are tested with fixtures. Mock tests do not certify live account access, accent quality, latency or actual spend.
+
 ## In a chat
 
 On phones the mascot floats in the Chat tab strip above the messages. With additional tabs it moves beside the controls to keep them usable. On desktop it floats over the top center of the main chat. It stays the same size while scrolling (44 px on desktop, 46 px on phones), without reserving a row. Tap the face to open its profile, then the large portrait to greet it. Sessions without a mascot and subagent tabs are unchanged.

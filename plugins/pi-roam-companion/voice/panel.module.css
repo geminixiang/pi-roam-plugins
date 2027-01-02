@@ -1,0 +1,69 @@
+.panel {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: var(--semantic-dimension-space-gap-medium);
+	font: var(--semantic-typography-ui-primary);
+	color: var(--semantic-color-text-primary);
+	overflow-wrap: anywhere;
+}
+.panel p {
+	margin: 0;
+}
+.service {
+	display: grid;
+	gap: var(--semantic-dimension-space-gap-small);
+	grid-template-columns: minmax(0, 1fr);
+}
+.note,
+.link,
+.speaker {
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+}
+.link {
+	color: var(--semantic-color-text-link);
+}
+.row,
+.controls {
+	display: flex;
+	align-items: center;
+	gap: var(--semantic-dimension-space-gap-small);
+	flex-wrap: wrap;
+	justify-content: space-between;
+}
+.controls > button {
+	flex: 1 1 auto;
+}
+.status {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 0.5rem;
+	padding-block: 0.5rem;
+}
+.status::before {
+	content: "";
+	inline-size: 0.6rem;
+	block-size: 0.6rem;
+	border-radius: 50%;
+	background: var(--semantic-color-text-secondary);
+}
+.status[data-live]::before {
+	background: var(--semantic-color-text-positive);
+}
+.captions {
+	max-block-size: min(32dvh, 16rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0.875rem;
+	border-radius: var(--semantic-dimension-radius-medium);
+	background: var(--semantic-color-background-fill-secondary);
+	white-space: pre-wrap;
+}
+.captions p + p {
+	margin-block-start: 0.75rem;
+}
+.speaker {
+	display: block;
+	margin-block-end: 0.125rem;
+}
