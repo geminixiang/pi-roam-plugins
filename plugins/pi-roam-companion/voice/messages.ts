@@ -4,6 +4,10 @@ export const voiceMessages = companionPlugin.messages(
 	{
 		en: {
 			title: "Voice call",
+			relayHint: "Try “Ask Pi what we last changed.” Only delegated requests reach the agent.",
+			relaySend: "Send the text above to Pi",
+			relayAnswered: "Pi replied · See the original in chat",
+			relayFailed: "No separate reply. Check the chat before sending again.",
 			voiceHandshake: "Voice connection failed",
 			voiceSetup: "Voice setup failed",
 			voiceActive: "Call ended",
@@ -63,6 +67,10 @@ export const voiceMessages = companionPlugin.messages(
 		},
 		"zh-Hant": {
 			title: "語音通話",
+			relayHint: "試著說「幫我問 Pi 剛剛改了什麼」。只有轉交的訊息會送到主 Agent。",
+			relaySend: "把上面這段傳給 Pi",
+			relayAnswered: "Pi 已回覆 · 可在對話查看原文",
+			relayFailed: "未取得獨立回覆，請先查看對話，避免重送。",
 			voiceHandshake: "語音連線失敗",
 			voiceSetup: "語音設定失敗",
 			voiceActive: "通話結束",

@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.6.4]
+
+- Make Pi handoffs explicit in the voice instructions and display reply status. Support Gemini tool calls without provider IDs and let the owner forward reviewed speech when no tool was called.
+
 ## [0.6.3]
 
 - Keep voice calls connected to their original session when the panel closes or you switch chats. Reopen captions, mute or hang up from the call bar. Minimized calls still use the microphone and may incur charges.

@@ -1,7 +1,7 @@
 import type { Disconnect } from "./disconnect.ts";
 import { microphone, StartupError, type Stage } from "./startup.ts";
 import type { Call, Connect } from "./types.ts";
-type Events = Pick<Call, "authorize" | "caption" | "fail" | "ready" | "relay"> & {
+type Events = Pick<Call, "authorize" | "caption" | "fail" | "ready" | "relay" | "offer"> & {
 	pending: (n: number) => void;
 	describe: (stage: Stage | Disconnect["reason"] | "voiceHandshake" | "voiceSetup" | "voiceActive") => string;
 };
@@ -35,6 +35,9 @@ export function begin(connect: Connect, events: Events) {
 		update();
 		await connect({
 			stream: mic,
+			offer: (item) => {
+				if (!signal.aborted) events.offer?.(item);
+			},
 			signal,
 			fail,
 			closed({ opened, reason, code }) {

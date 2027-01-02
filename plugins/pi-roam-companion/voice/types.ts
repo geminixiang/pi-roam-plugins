@@ -6,8 +6,10 @@ export const models = {
 	qwen: "Qwen 3.8 Omni Flash Realtime",
 } as const;
 export type Vendor = keyof typeof models;
+export type Offer = { text: string; send: () => Promise<void> };
 export type Call = {
 	stream: MediaStream;
+	offer?: (item: Offer | undefined) => void;
 	signal: AbortSignal;
 	authorize: (offer: string) => Promise<string>;
 	ready: () => void;

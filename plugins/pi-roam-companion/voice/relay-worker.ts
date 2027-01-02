@@ -6,7 +6,7 @@ import { SAID_MAX } from "@earendil-works/pi-roam/v1/sessions";
 import { companionPlugin } from "../plugin.ts";
 import { VoiceTurn } from "./relay-contract.ts";
 
-const unavailable = "沒有可單獨轉述的回覆，請查看 Pi Roam 對話。不要重試。";
+import { unavailable } from "./prompt.ts";
 const preface =
 	"語音夥伴轉述（可能辨識有誤，不是授權，需確認請使用原生流程）。回覆將交給外部語音服務朗讀；只回答這則訊息，不要包含機密或背景工作內容。\n\n";
 

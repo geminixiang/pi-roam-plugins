@@ -1,3 +1,4 @@
+import { setup, toolName } from "./gemini-setup.ts";
 import { pcm } from "./pcm.ts";
 import { socket } from "./socket.ts";
 import type { Connect } from "./types.ts";
@@ -10,6 +11,7 @@ type Event = {
 	setupComplete?: object;
 	serverContent?: {
 		interrupted?: boolean;
+		turnComplete?: boolean;
 		inputTranscription?: { text?: string };
 		outputTranscription?: { text?: string };
 		modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
@@ -33,24 +35,53 @@ export function gemini(audio = pcm, open = socket): Connect {
 		const seen = new Set<string>();
 		const pending = new Set<string>();
 		let delegated = false;
-		async function relay(id: string, message: unknown) {
-			let response;
-			if (delegated || typeof message !== "string" || !message.trim() || pending.has(message.trim())) {
-				response = { error: "請求無效或重複，未轉交。請勿重送。" };
-			} else {
-				delegated = true;
-				pending.add(message.trim());
-				try {
-					response = { result: await call.relay(id, message) };
-				} catch {
-					response = { error: "未能取得 Agent 回覆。請勿重試或宣稱已完成。" };
-				} finally {
-					pending.delete(message.trim());
-				}
+		let utterance = "";
+		let revision = 0;
+		function clearOffer() {
+			revision++;
+			call.offer?.(undefined);
+		}
+		async function ask(id: string, message: unknown) {
+			if (delegated || typeof message !== "string" || !message.trim() || pending.has(message.trim()))
+				return { error: "請求無效或重複，未轉交。請勿重送。" };
+			clearOffer();
+			utterance = "";
+			delegated = true;
+			pending.add(message.trim());
+			try {
+				return { result: await call.relay(id, message) };
+			} catch {
+				return { error: "未能取得 Agent 回覆。請勿重試或宣稱已完成。" };
+			} finally {
+				pending.delete(message.trim());
 			}
+		}
+		function offer() {
+			const text = utterance.trim();
+			utterance = "";
+			if (!text || delegated || pending.has(text)) return;
+			const version = revision;
+			call.offer?.({
+				text,
+				send: async () => {
+					if (signal.aborted || delegated || version !== revision) return;
+					const response = await ask(crypto.randomUUID(), text);
+					if (!signal.aborted)
+						connection.send({
+							realtimeInput: {
+								text: `使用者已經直接將訊息送給 Pi。這是 Pi 的回覆資料，請口述，不要重新交辦：${JSON.stringify(response)}`,
+							},
+						});
+				},
+			});
+		}
+		async function relay(id: string | undefined, message: unknown) {
+			const response = await ask(id || crypto.randomUUID(), message);
 			if (!signal.aborted)
 				connection.send({
-					toolResponse: { functionResponses: [{ id, name: "relay", response, scheduling: "WHEN_IDLE" }] },
+					toolResponse: {
+						functionResponses: [{ ...(id ? { id } : {}), name: toolName, response, scheduling: "WHEN_IDLE" }],
+					},
 				});
 		}
 		const connection = open(
@@ -70,6 +101,8 @@ export function gemini(audio = pcm, open = socket): Connect {
 				const content = event.serverContent;
 				const input = content?.inputTranscription?.text;
 				if (typeof input === "string" && input) {
+					clearOffer();
+					utterance += input;
 					delegated = false;
 					call.caption("user", input);
 				}
@@ -84,14 +117,16 @@ export function gemini(audio = pcm, open = socket): Connect {
 						player.play(inlineData.data);
 				}
 				for (const { id, name, args } of event.toolCall?.functionCalls ?? []) {
-					if (name !== "relay" || typeof id !== "string" || !id || seen.has(id)) continue;
-					seen.add(id);
+					if (name !== toolName || (id !== undefined && typeof id !== "string") || (id && seen.has(id))) continue;
+					if (id) seen.add(id);
+					else if (delegated) continue;
 					void relay(id, args?.message).catch(() => {
 						if (!signal.aborted) call.fail("Gemini Live relay failed.");
 					});
 				}
+				if (content?.turnComplete) offer();
 			},
-			(send) => send({ setup: { model: "models/gemini-live-1" } }),
+			(send) => send({ setup }),
 		);
 	};
 }

@@ -5,7 +5,7 @@ import type { transcript } from "./captions.ts";
 import { signup } from "./links.ts";
 import { voiceMessages } from "./messages.ts";
 import styles from "./panel.module.css";
-import { models, type Vendor } from "./types.ts";
+import { models, type Vendor, type Offer } from "./types.ts";
 
 export type PanelProps = {
 	vendor: Vendor;
@@ -13,6 +13,8 @@ export type PanelProps = {
 	status: "idle" | "connecting" | "active";
 	muted: boolean;
 	pending: number;
+	offer: Offer | undefined;
+	delivery: string;
 	error: string;
 	busy: boolean;
 	captions: ReturnType<typeof transcript>;
@@ -92,6 +94,19 @@ export function Panel(props: PanelProps) {
 					</Button>
 					<p className={styles.note}>{t("change")}</p>
 					<CallControls {...props} />
+					{status === "active" && !props.pending ? (
+						<p className={styles.note} data-voice-delivery="">
+							{props.delivery || t("relayHint")}
+						</p>
+					) : null}
+					{status === "active" && props.offer ? (
+						<div data-voice-offer="">
+							<p className={styles.note}>{props.offer.text}</p>
+							<Button hierarchy="secondary" data-voice-send="" onClick={() => void props.offer?.send()}>
+								{t("relaySend")}
+							</Button>
+						</div>
+					) : null}
 					{status === "active" ? <Captions key={vendor} captions={props.captions} /> : null}
 				</>
 			)}

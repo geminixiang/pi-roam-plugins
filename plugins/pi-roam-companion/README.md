@@ -12,6 +12,8 @@ When the desktop sidebar is collapsed, pinned sessions with companions stay belo
 
 在只有你能讀取的主對話按輸入列的**波形**，選擇服務，點「取得 API 金鑰」，回到通話面板儲存金鑰，再按「開始通話」。不用先選吉祥物。語音夥伴可以閒聊。想讓 Agent 工作時，明確說「請轉告目前的 Agent：……」。收起面板或切換到另一個對話不會掛斷，語音仍轉交給發起通話的主 Agent。從通話列點選對話名稱可展開字幕，也能直接靜音或掛斷。收起與靜音都不會停止計費。
 
+**確認有傳到 Pi：** 試說「幫我問 Pi，剛才在這個對話改了什麼？」語音模型不會自動取得文字紀錄。只有轉交的訊息會出現在主對話；請以主對話的紀錄為準。Gemini 如果只聊天而沒有傳話，回合結束時可核對辨識出的文字，再按「把上面這段傳給 Pi」。
+
 As the Pi owner, open the waveform in the main composer of an unshared session. Use HTTPS or localhost, allow the microphone, and keep the page open. After a hot update reload the page once for the audio security policy. No key, mic or voice account is needed for mascots. The dictation microphone remains separate.
 
 | Service                      | Setup                                                                                                                                          | Audio path                          | Charges                                                                                                                                        |
@@ -26,6 +28,8 @@ Save one key per provider in the call panel, never in chat. Pi Secrets stores it
 **Troubleshooting:** The microphone belongs to the device running the browser, not necessarily the Pi server. If no input is detected on a remote desktop, open Pi directly in a browser on a device with a microphone. Check browser and OS permissions for access errors. Reload the page if the audio processor cannot load after an update. Gemini and Grok use the browser’s native output sample rate and convert capture to the provider’s requested rate.
 
 For WebSocket calls, an error reports the phase and close code without echoing the provider’s raw message. [Gemini’s codes](https://ai.google.dev/api/live#websocket-close-codes) are not unique diagnoses: 1006 means no close frame, 1007 may indicate unsupported setup, 1008 includes model access or authentication, and 1011 includes service or quota failures. The Gemini setup leaves the optional locale unset and requests Taiwanese Mandarin in its instructions.
+
+**Checking a handoff:** Ask “What did Pi change in this conversation? Ask Pi before answering.” Watch for the pending status and then the reply indicator. The voice model’s spoken acknowledgment is not a delivery receipt. If Gemini did not request a handoff, the panel can offer the transcribed speech at the end of a turn. Review it before tapping send: speech recognition can be partial or late. Only the displayed text is relayed. A new utterance or an automatic handoff invalidates the previous button. No caption is sent just because it exists.
 
 The microphone streams directly to the chosen provider. The server exchanges SDP for WebRTC or obtains a temporary token; it does not proxy audio. The provider receives the agent’s final text for relayed requests. It is not given machine tools, tool results or a copy of the session history. A reply can still contain details from that history. Use a separate unshared session and non-sensitive tasks to try it. Partial or incorrect speech recognition is possible, including missing negations. GPT-Live sends delegation IDs, not a complete task, so the bridge aligns transcript fragments by time and may ask for repetition. Captions are for this call only; relayed messages and agent answers stay in the normal Pi conversation.
 

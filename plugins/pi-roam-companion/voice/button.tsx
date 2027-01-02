@@ -20,7 +20,8 @@ import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { Voice } from "./contract.ts";
 import { voiceMessages } from "./messages.ts";
 import { Panel, type PanelProps } from "./panel.tsx";
-import type { Vendor } from "./types.ts";
+import { unavailable } from "./prompt.ts";
+import type { Vendor, Offer } from "./types.ts";
 import { begin } from "./call.ts";
 import { connect as gemini } from "./gemini.ts";
 import { connect as openai } from "./openai.ts";
@@ -131,6 +132,8 @@ function VoiceSession({
 	const [status, setStatus] = useState<PanelProps["status"]>("idle");
 	const [error, setError] = useState("");
 	const [captions, setCaptions] = useState(transcript);
+	const [offer, setOffer] = useState<Offer>();
+	const [delivery, setDelivery] = useState("");
 	const [pending, setPending] = useState(0);
 	const [muted, setMuted] = useState(false);
 
@@ -162,6 +165,8 @@ function VoiceSession({
 		setError(reason);
 		setMuted(false);
 		setPending(0);
+		setOffer(undefined);
+		setDelivery("");
 		setCaptions(transcript);
 	}
 	const mute = () => {
@@ -208,18 +213,27 @@ function VoiceSession({
 			fail: end,
 			describe: (stage) => t(stage),
 			pending: setPending,
-			caption: captions.append,
-			async authorize(offer) {
-				const result = await action.overlap((ctx) => rpc.authorize({ vendor, offer }, ctx));
+			offer: setOffer,
+			caption(speaker, text) {
+				if (speaker === "user") setDelivery("");
+				captions.append(speaker, text);
+			},
+			async authorize(sdp) {
+				const result = await action.overlap((ctx) => rpc.authorize({ vendor, offer: sdp }, ctx));
 				if (result.kind !== "done")
 					throw Error(result.kind === "failed" ? result.error : "Voice authorization interrupted.");
 				return result.value;
 			},
 			async relay(requestId, message) {
+				const source = callRef.current;
+				setDelivery("");
 				const result = await action.overlap((ctx) => rpc.relay({ requestId, message }, ctx));
 				if (result.kind !== "done") {
+					if (source === callRef.current) setDelivery(t("relayFailed"));
 					throw Error("Agent unavailable.");
 				}
+				if (source === callRef.current)
+					setDelivery(t(result.value === unavailable ? "relayFailed" : "relayAnswered"));
 				return result.value;
 			},
 		});
@@ -227,7 +241,7 @@ function VoiceSession({
 	return (
 		<SheetFrame title={title} onClose={close}>
 			<Panel
-				{...{ vendor, configured, status, error, captions, pending, muted, start, save }}
+				{...{ vendor, configured, status, error, captions, pending, offer, delivery, muted, start, save }}
 				busy={saving}
 				choose={(next) => {
 					end();

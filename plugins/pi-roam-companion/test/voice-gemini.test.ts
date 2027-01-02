@@ -3,8 +3,9 @@ import { it } from "node:test";
 import { setImmediate } from "node:timers/promises";
 import { authorize } from "../voice/gemini-server.ts";
 import { gemini } from "../voice/gemini.ts";
+import { setup as liveSetup, toolName } from "../voice/gemini-setup.ts";
 import { instructions } from "../voice/prompt.ts";
-import type { Call } from "../voice/types.ts";
+import type { Call, Offer } from "../voice/types.ts";
 
 const token = "auth_tokens/short+token=";
 it("constrains a single-use Gemini Live token on the server and never returns upstream credentials or errors", async (t) => {
@@ -29,14 +30,16 @@ it("constrains a single-use Gemini Live token on the server and never returns up
 	assert.equal(body.uses, 1);
 	const setup = body.bidiGenerateContentSetup;
 	assert.equal(setup.model, "models/gemini-live-1");
-	assert.equal(setup.systemInstruction.parts[0].text, instructions);
-	assert.equal(setup.generationConfig.speechConfig, undefined);
+	assert.deepEqual(setup, liveSetup);
+	assert.ok(setup.systemInstruction.parts[0].text.includes(instructions));
+	assert.ok(setup.systemInstruction.parts[0].text.includes(toolName));
+	assert.ok(!("speechConfig" in setup.generationConfig));
 	assert.match(setup.systemInstruction.parts[0].text, /台灣華語/);
 	assert.deepEqual(setup.generationConfig.responseModalities, ["AUDIO"]);
 	assert.deepEqual(setup.inputAudioTranscription, {});
 	assert.deepEqual(setup.outputAudioTranscription, {});
 	assert.partialDeepStrictEqual(setup.tools, [
-		{ functionDeclarations: [{ name: "relay", behavior: "NON_BLOCKING" }] },
+		{ functionDeclarations: [{ name: "ask_pi_roam_agent", behavior: "NON_BLOCKING" }] },
 	]);
 	while (responses.length)
 		await assert.rejects(authorize("private", "", ""), { message: "Gemini Live authorization failed." });
@@ -53,11 +56,15 @@ async function fixture() {
 	const heard: string[] = [];
 	let mic!: (data: string) => void;
 	let receive!: (event: Record<string, unknown>) => void;
+	let offer: Offer | undefined;
 	const call: Call = {
+		offer: (value) => {
+			offer = value;
+		},
 		signal: controller.signal,
 		stream: {} as MediaStream,
-		authorize: async (offer) => {
-			assert.equal(offer, "");
+		authorize: async (sdp) => {
+			assert.equal(sdp, "");
 			return token;
 		},
 		ready: () => heard.push("ready"),
@@ -90,14 +97,14 @@ async function fixture() {
 		},
 	)(call);
 	const relay = (id: string, message: unknown) =>
-		receive({ toolCall: { functionCalls: [{ id, name: "relay", args: { message } }] } });
-	return { controller, result, sent, requests, heard, mic, receive, relay };
+		receive({ toolCall: { functionCalls: [{ id, name: "ask_pi_roam_agent", args: { message } }] } });
+	return { controller, result, sent, requests, heard, mic, receive, relay, offered: () => offer };
 }
 
 it("waits for setupComplete, keeps audio flowing while the agent works, and speaks the complete result when idle", async () => {
 	const f = await fixture();
 	f.mic("early");
-	assert.deepEqual(f.sent, [{ setup: { model: "models/gemini-live-1" } }]);
+	assert.deepEqual(f.sent, [{ setup: liveSetup }]);
 	f.receive({ setupComplete: {} });
 	f.receive({ setupComplete: {} });
 	const text = "請查進度，不要部署。";
@@ -119,7 +126,7 @@ it("waits for setupComplete, keeps audio flowing while the agent works, and spea
 	await setImmediate();
 	assert.deepEqual(f.sent.at(-1), {
 		toolResponse: {
-			functionResponses: [{ name: "relay", id: "first", response: { result }, scheduling: "WHEN_IDLE" }],
+			functionResponses: [{ name: "ask_pi_roam_agent", id: "first", response: { result }, scheduling: "WHEN_IDLE" }],
 		},
 	});
 });
@@ -152,4 +159,58 @@ it("sanitizes server failures and suppresses late relay replies and microphone f
 	await setImmediate();
 	assert.equal(f.sent.length, 1);
 	assert.equal(f.requests.length, 1);
+});
+
+it("relays an unnumbered tool call once and preserves the absence of a provider ID", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	const command = { toolCall: { functionCalls: [{ name: toolName, args: { message: "請幫我問 Pi" } }] } };
+	f.receive(command);
+	f.receive(command);
+	assert.equal(f.requests.length, 1);
+	assert.equal(f.requests[0][1], "請幫我問 Pi");
+	f.result.resolve("ok");
+	await setImmediate();
+	assert.deepEqual(f.sent.at(-1), {
+		toolResponse: { functionResponses: [{ name: toolName, response: { result: "ok" }, scheduling: "WHEN_IDLE" }] },
+	});
+});
+it("lets the owner pass reviewed speech when the model did not delegate, with no automatic or late duplicate", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	const speak = (text: string) => f.receive({ serverContent: { inputTranscription: { text } } });
+	speak("閒聊");
+	f.receive({ serverContent: { turnComplete: true } });
+	const old = f.offered();
+	assert(old);
+	speak("問 Pi，");
+	speak("不要部署");
+	await old.send();
+	assert.equal(f.requests.length, 0);
+	f.receive({ serverContent: { turnComplete: true } });
+	const offer = f.offered();
+	assert(offer);
+	assert.equal(offer.text, "問 Pi，不要部署");
+	const sent = offer.send();
+	await offer.send();
+	f.relay("late", "問 Pi，不要部署");
+	assert.equal(f.requests.length, 1);
+	assert.equal(f.requests[0][1], offer.text);
+	assert.equal(f.offered(), undefined);
+	f.result.resolve("Agent report");
+	await sent;
+	assert.match(JSON.stringify(f.sent.at(-1)), /Agent report/);
+});
+it("does not let a late tap on a preview duplicate an automatic handoff", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	f.receive({ serverContent: { inputTranscription: { text: "進度呢？" }, turnComplete: true } });
+	const offer = f.offered();
+	assert(offer);
+	f.relay("request", "請回覆進度。");
+	await offer.send();
+	assert.equal(f.requests.length, 1);
+	assert.equal(f.offered(), undefined);
+	f.result.resolve("ok");
+	await setImmediate();
 });
