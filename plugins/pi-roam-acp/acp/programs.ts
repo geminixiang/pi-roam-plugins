@@ -70,7 +70,7 @@ function searchPath(): Promise<string> {
 	return lookup;
 }
 
-async function find(command: string, dirs: string): Promise<string | undefined> {
+export async function find(command: string, dirs: string): Promise<string | undefined> {
 	for (const dir of dirs.split(":")) {
 		const file = path.join(dir, command);
 		try {

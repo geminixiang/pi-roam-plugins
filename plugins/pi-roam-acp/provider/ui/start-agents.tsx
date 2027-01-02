@@ -122,7 +122,7 @@ function Agents({ where: { workspace } }: Pick<ComposerButtonProps, "where">) {
 						onClick={() => setAdding(CustomAgentKind.name)}
 					>
 						<AddIcon className={styles.state} />
-						{t("customKind")}
+						{t("customAdd")}
 					</button>
 				) : null}
 			</fieldset>

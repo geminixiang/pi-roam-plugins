@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.10.0]
+
+- Replace command entry with a searchable, offline ACP Registry directory. Show installed agents first and offer owner-confirmed installation from pinned sources where available. Keep the three shortcuts, previous providers and their permission choices. New local providers default to YOLO.
+
 ## [0.9.0]
 
 - Add owner-configured local stdio providers, legacy model and mode discovery, file and terminal callbacks, and YOLO by default for new local providers.

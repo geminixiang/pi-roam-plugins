@@ -1,0 +1,24 @@
+.list {
+	max-block-size: min(46dvh, 24rem);
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
+.list > section + section {
+	margin-block-start: var(--semantic-dimension-space-gap-medium);
+}
+.info {
+	overflow-wrap: anywhere;
+	font: var(--semantic-typography-ui-secondary);
+	color: var(--semantic-color-text-secondary);
+	padding-inline: var(--semantic-dimension-space-gap-small);
+}
+.info > strong {
+	color: var(--semantic-color-text-primary);
+}
+.info > a {
+	color: var(--semantic-color-text-link);
+}
+
+.info code {
+	white-space: pre-wrap;
+}

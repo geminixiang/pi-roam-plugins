@@ -1,3 +1,8 @@
+import { AgentDirectory } from "./directory.ts";
+import { directory, prepare } from "../acp/registry.ts";
+import { acpPlugin } from "../plugin.ts";
+import { method } from "@earendil-works/pi-roam/v1";
+import { admitOwner, ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import type { ModelsRefreshedAt } from "@earendil-works/pi-roam/v1/providers";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -24,7 +29,7 @@ import { customCommand } from "../acp/machine.ts";
 import { pipeTo } from "../acp/process-pipe.ts";
 import { localEnvironment } from "../acp/programs.ts";
 import { ALLOW_ALL, LAUNCH, NEVER_ASK, providerTypeOf } from "./contract.ts";
-import { type CustomAgentId, CustomAgentKind, type CustomLaunch, type Program, programIssue } from "./custom.ts";
+import { type CustomAgentId, CustomAgentKind, type CustomLaunch, Program, programIssue } from "./custom.ts";
 import { type Catalog, CustomModels, customModelsOf, CustomSetup, serveCustomModels } from "./custom-store.ts";
 
 type Context = Ctx<PiRoamPrincipal>;
@@ -107,15 +112,32 @@ function modes(catalog: Catalog | undefined) {
 	];
 }
 
+const Installer = acpPlugin.local("installer", {
+	version: 1,
+	params: {},
+	members: { resolve: method(Program, Program) },
+});
 export function serveCustom(host: FacetHost<PiRoamPrincipal>, _self: FacetSelf): void {
+	host.serve(AgentDirectory, () => ({ list: async () => directory() }), { admit: admitOwner });
+	host.serve(Installer, (_params, object) => {
+		const runtime = object.registry(ServerRuntime);
+		return {
+			resolve: async (input) =>
+				prepare(input, runtime.value.dataDir).catch((error) => {
+					throw invalid("args", error instanceof Error ? error.message : String(error));
+				}),
+		};
+	});
 	serveCustomModels(host);
 	thingServer(host, CustomAgentKind, {
 		values: [CustomSetup],
 		making: async ({ by, thing, workspace, input }, ctx) => {
 			await local(workspace, await requireOwner(by, ctx), ctx);
-			validateProgram(input);
-			const catalog = await discover(input);
-			await CustomSetup.start(thing, { setup: { program: input, catalog, mode: ALLOW_ALL } }, ctx);
+			const registry = input.command.startsWith("registry:");
+			if (!registry) validateProgram(input);
+			const program = registry ? await (await ctx.get(Installer, {})).resolve(input, ctx) : input;
+			const catalog = await discover(program);
+			await CustomSetup.start(thing, { setup: { program, catalog, mode: ALLOW_ALL } }, ctx);
 		},
 		implement: ({ thing, caller, workspace, self: object }) => {
 			const store = CustomSetup.at(object, thing);

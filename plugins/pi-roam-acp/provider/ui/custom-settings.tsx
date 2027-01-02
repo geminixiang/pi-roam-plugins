@@ -1,12 +1,11 @@
-import { Field, Stack, TextArea } from "@earendil-works/elanor-react";
-import { checkValue, type WorkspaceId } from "@earendil-works/pi-roam/v1";
+import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
 import {
 	ActionRow,
 	ErrorLine,
 	homePath,
-	InputRow,
+	useHeld,
 	type MakeProps,
 	PickRow,
 	RowList,
@@ -19,9 +18,11 @@ import {
 	useThings,
 } from "@earendil-works/pi-roam/v1/web";
 import { ModelsRefreshedRow, ModelsRow } from "@earendil-works/pi-roam/v1/web/providers";
-import { useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { messages } from "../../i18n/messages.ts";
-import { type CustomAgentKind, Program, programIssue } from "../custom.ts";
+import type { CustomAgentKind, Program } from "../custom.ts";
+import { AgentDirectory, type Entry } from "../directory.ts";
+import { Catalog } from "./catalog.tsx";
 import { useModeName } from "./mode-picker.tsx";
 
 export function useCustomAccess(workspace: WorkspaceId) {
@@ -31,69 +32,63 @@ export function useCustomAccess(workspace: WorkspaceId) {
 	return me.kind === "person" && me.owner && local.kind === "ready" && local.rows.length > 0;
 }
 
+const EMPTY = [] as const;
 export function CustomMake({ workspace, onState, blocked }: MakeProps<Program>) {
 	const { t } = useMessages(messages);
 	const allowed = useCustomAccess(workspace);
-	const [name, setName] = useState("");
-	const [executable, setExecutable] = useState("");
-	const [lines, setLines] = useState("");
-	const label = name.trim();
-	const command = executable.trim();
+	const hold = useHeld(AgentDirectory, allowed ? {} : undefined, EMPTY);
+	const directory = hold.kind === "ready" ? hold.held.plain : undefined;
+	const action = useAction(directory);
+	const load = useEffectEvent((current: NonNullable<typeof directory>) =>
+		action.overlap((ctx) => current.list({}, ctx)),
+	);
+	const [result, setResult] = useState<{ directory: typeof directory; attempt: number; entries: Entry[] }>();
+	const [attempt, retry] = useState(0);
+	const [selected, select] = useState<string>();
+	useEffect(() => {
+		if (directory === undefined) return;
+		let active = true;
+		void load(directory).then((reply) => {
+			if (active && reply.kind === "done") setResult({ directory, attempt, entries: reply.value });
+		});
+		return () => {
+			active = false;
+		};
+	}, [directory, attempt]);
+	const entries =
+		directory && result?.directory === directory && result.attempt === attempt ? result.entries : undefined;
+	const entry = entries?.find((one) => one.id === selected);
 	useMakeState(onState, () => {
-		if (allowed === undefined) return { kind: "waiting" };
-		if (!allowed) return { kind: "missing", line: t("customOwner") };
-		if (!label || !command) return { kind: "missing", line: t("customMissing") };
-		const args = lines.split(/\r?\n/).filter((value) => value.length > 0);
-		const input = { label, command, args };
-		switch (programIssue(input)) {
-			case "secret":
-				return { kind: "missing", line: t("customSecret") };
-			case "command":
-				return { kind: "missing", line: t("customInvalidCommand") };
-			case "line":
-				return { kind: "missing", line: t("customInvalidLine") };
-		}
-		const problem = checkValue(Program, input);
-		if (problem !== undefined) return { kind: "missing", line: problem };
-		return { kind: "ready", name: label, input };
-	}, [allowed, label, command, lines, t]);
+		if (allowed === false) return { kind: "missing", line: t("customOwner") };
+		if (!entry || entry.state === "manual") return { kind: "waiting" };
+		return {
+			kind: "ready",
+			name: entry.label,
+			input: {
+				label: entry.label,
+				command: `registry:${entry.id}`,
+				args: [entry.version, entry.state, entry.source],
+			},
+		};
+	}, [allowed, entry, t]);
 	if (!allowed) return null;
+	if (hold.kind === "failed" || hold.kind === "unavailable")
+		return <ErrorLine text={hold.kind === "failed" ? hold.error : (hold.why ?? t("customOwner"))} />;
+	const refresh = () => {
+		retry((value) => value + 1);
+	};
+	if (!entries)
+		return action.error === undefined ? (
+			<RowNote>{t("directoryLoading")}</RowNote>
+		) : (
+			<>
+				<ErrorLine text={action.error} />
+				<ActionRow label={t("directoryRetry")} onChoose={refresh} />
+			</>
+		);
 	return (
 		<div inert={blocked} data-acp-custom-make="">
-			<Stack align="stretch" gap="small">
-				<RowNote>{t("customIntro")}</RowNote>
-				<RowList>
-					<InputRow
-						label={t("customLabel")}
-						value={name}
-						onChange={setName}
-						placeholder="Gemini CLI"
-						data={{ "data-acp-label": "" }}
-					/>
-					<InputRow
-						label={t("customCommand")}
-						value={executable}
-						onChange={setExecutable}
-						placeholder="gemini"
-						data={{ "data-acp-command": "" }}
-					/>
-				</RowList>
-				<Field.Root>
-					<Field.Label>{t("customArgs")}</Field.Label>
-					<TextArea
-						monospace
-						data-acp-args=""
-						rows={2}
-						spellCheck={false}
-						placeholder="--acp"
-						value={lines}
-						onValueChange={setLines}
-					/>
-				</Field.Root>
-				<RowNote>
-					<output>{blocked ? t("adding", label) : t("customWarning")}</output>
-				</RowNote>
-			</Stack>
+			<Catalog entries={entries} entry={entry} select={select} blocked={blocked} refresh={refresh} />
 		</div>
 	);
 }
