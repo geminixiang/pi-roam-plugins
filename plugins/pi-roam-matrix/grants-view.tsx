@@ -62,7 +62,8 @@ function Form({ reply, held, initial }: { reply: Reply; held: Held<typeof Grants
 	return (
 		<Stack align="stretch" gap="small">
 			<Text>
-				已信任的工作區無須逐一授權。以下僅管理私人對話的額外授權。主 Agent
+				已信任的工作區無須逐一授權。以下管理各對話的額外授權。一般聊天室需要私人對話；專用 GitHub
+				通知房允許只有擁有者能讀取的對話。主 Agent
 				可訂閱此聊天室的訊息，內容可能送交模型並留在對話中。撤銷單一授權不會關閉整個工作區的信任。
 			</Text>
 			{account &&
@@ -88,7 +89,7 @@ function Form({ reply, held, initial }: { reply: Reply; held: Held<typeof Grants
 							</select>
 						</label>
 						<label>
-							工作階段（僅限私人）
+							工作階段（僅限擁有者可讀）
 							<select
 								style={style}
 								value={target?.workspace ?? ""}
@@ -123,9 +124,7 @@ function Form({ reply, held, initial }: { reply: Reply; held: Held<typeof Grants
 						</Button>
 					</>
 				) : (
-					<Text>
-						{places.kind === "loading" ? "載入工作階段中…" : "找不到可選的工作階段，請先建立私人工作階段。"}
-					</Text>
+					<Text>{places.kind === "loading" ? "載入工作階段中…" : "找不到可選的工作階段。"}</Text>
 				))}
 			<ErrorLine text={action.error} />
 			<output>{view?.status}</output>

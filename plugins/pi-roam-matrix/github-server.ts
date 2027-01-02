@@ -3,6 +3,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import {
 	bool,
 	contribute,
+	evolve,
 	int,
 	invalid,
 	method,
@@ -13,6 +14,7 @@ import {
 	str,
 	until,
 	type Context,
+	type Ctx,
 	type FacetHost,
 	type PiRoamPrincipal,
 	type Static,
@@ -41,11 +43,14 @@ const record = obj(fields);
 type Config = Static<typeof record>;
 const settings = matrix.table("github-settings", { version: 1, columns: fields, key: ["id"] });
 const row = { id: "github" };
-const Source = matrix.local("github-ingress", {
+const SourceV1 = matrix.local("github-ingress", {
 	version: 1,
 	params: {},
 	members: { view: SourceView, change: method(obj({ person: PersonId, enabled: bool() }), nul()) },
 });
+const Source = evolve(SourceV1, (edit) => edit.addMethod("binding", obj({}), obj({ room: str(), account: str() })));
+export type GitHubBinding = (ctx: Ctx<PiRoamPrincipal>) => Promise<{ room: string; account: string }>;
+export const githubBinding: GitHubBinding = async (ctx) => (await ctx.get(Source, {})).binding({}, ctx);
 const services = { login, ensureRoom, sendNotice, subscribe, pull, ack, remove, probe };
 const disabled: SourceView = { enabled: false, room: "", phase: "off", last: 0, error: "" };
 export function serveGitHub(host: FacetHost<PiRoamPrincipal>, api = services) {
@@ -184,9 +189,19 @@ export function serveGitHub(host: FacetHost<PiRoamPrincipal>, api = services) {
 					ctx.abortSignal?.throwIfAborted();
 				}
 			});
-			return { view: self.derive([view], ([state]) => state), change };
+			return {
+				view: self.derive([view], ([state]) => state),
+				change,
+				binding: (_args, ctx) =>
+					self.tx(async (tx) => {
+						const state = await tx.get(db, row);
+						return state?.stage === "live"
+							? { room: state.room, account: state.account }
+							: { room: "", account: "" };
+					}, ctx),
+			};
 		},
-		{ untraced: true },
+		{ untraced: true, accepts: { 1: {} } },
 	);
 	contribute(host, matrix.id("github-forwarder"), (self) => {
 		self.get(Source, {});

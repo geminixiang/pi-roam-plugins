@@ -88,7 +88,7 @@ export function GitHubPanel({ header, refreshing }: { header: ReactNode; refresh
 					</Button>
 					<div className={css.details}>停用會保留已送達的訊息。重新啟用只接收新通知，不補送停用期間的通知。</div>
 					<div className={css.details}>
-						不會自動授權 Agent。請在私人對話中說「訂閱 GitHub 聊天室」，再確認授權卡片。
+						不會自動授權 Agent。請在只有你能讀取的對話中說「訂閱 GitHub 聊天室」，再確認授權卡片。
 					</div>
 				</Stack>
 			</section>

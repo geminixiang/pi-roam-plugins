@@ -1,3 +1,4 @@
+import { useGitHub } from "./github-view.tsx";
 import { bridges, managementRoom } from "./bridges.ts";
 import { Button, Stack, Text } from "@earendil-works/elanor-react";
 import type { Static } from "@earendil-works/pi-roam/v1";
@@ -36,6 +37,8 @@ function Choice({
 	const [picked, pick] = useState<string>();
 	const [message, show] = useState("");
 	const { filters, conversation } = form.input;
+	const github = useGitHub();
+	const source = github.kind === "ready" ? github.held.data.view : undefined;
 	const { rooms } = account.plain;
 	useEffect(() => {
 		ref.current = load;
@@ -60,7 +63,10 @@ function Choice({
 		};
 	}, [rooms]);
 	const choices = data?.choices ?? [];
-	const matches = choices.filter((r) => matchesRoom(filters.room, r.id, r.name));
+	const githubRequest = filters.room.trim().toLowerCase() === "github";
+	const matches = choices.filter((r) =>
+		githubRequest ? source?.enabled && source.room === r.id && !r.invited : matchesRoom(filters.room, r.id, r.name),
+	);
 	const room = picked ? choices.find((r) => r.id === picked) : matches.length === 1 ? matches[0] : undefined;
 	const busy = form.refreshing || form.pending || action.pending;
 	async function start() {
@@ -99,6 +105,12 @@ function Choice({
 			{data ? (
 				!data.user ? (
 					<Text>請先登入 Matrix。</Text>
+				) : githubRequest && !matches.length ? (
+					<Text>
+						{github.kind === "loading"
+							? "正在確認 GitHub 通知房…"
+							: "找不到已啟用的 GitHub 專用通知房。請先在 Matrix 確認 GitHub 來源。"}
+					</Text>
 				) : !choices.length ? (
 					<Text>還沒有可用的聊天室。請先確認平台連線。</Text>
 				) : (
@@ -129,6 +141,9 @@ function Choice({
 						<Text>
 							{room?.invited ? "會加入此聊天室。" : ""}允許這個對話的 Agent
 							存取此聊天室並調整訂閱，內容可能送交模型並留在對話中。
+							{source?.enabled && room && source.room === room.id && !room.invited
+								? "專用 GitHub 通知房僅授權此對話，只有擁有者能讀取時可用，不必開啟「私人」。"
+								: null}
 						</Text>
 						<Button disabled={busy || !room} onClick={start}>
 							{room?.invited ? "加入並訂閱" : "確認訂閱"}

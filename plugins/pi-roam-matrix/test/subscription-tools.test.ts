@@ -199,3 +199,14 @@ test("a scoped miss cannot fall back to a card, a different workspace, a legacy 
 		await assert.rejects(subscribe([all, direct, trusted], args), /Specify|Use workspace|direct messages/);
 	}
 });
+
+test("a GitHub source never borrows a Slack channel's permission, even for identical display names", async () => {
+	const github = { ...source, label: "GitHub", grant: "github:room" };
+	const slack = { ...trusted, label: "#github", room: "!channel:test" };
+	assert.deepEqual(await subscribe([github, slack], { room: "GitHub" }), { room: github.room, grant: github.grant });
+	assert.deepEqual(await subscribe([github, slack], { workspace: "acme", room: "GitHub" }), {
+		room: slack.room,
+		grant: slack.grant,
+	});
+	await assert.rejects(subscribe([slack], { room: "GitHub", grant: slack.grant }), /does not authorize/);
+});

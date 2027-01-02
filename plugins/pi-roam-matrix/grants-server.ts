@@ -1,3 +1,4 @@
+import type { GitHubBinding } from "./github-server.ts";
 import { createHash, randomUUID } from "node:crypto";
 import {
 	arr,
@@ -107,7 +108,11 @@ export function grants(self: Pick<Self<PiRoamPrincipal>, "get">, services = matr
 	};
 }
 
-export function serveGrants(host: FacetHost<PiRoamPrincipal>, services = { ...matrixServices, access }): void {
+export function serveGrants(
+	host: FacetHost<PiRoamPrincipal>,
+	services = { ...matrixServices, access },
+	github?: GitHubBinding,
+): void {
 	host.serve(
 		records,
 		(_params, self) => {
@@ -130,16 +135,21 @@ export function serveGrants(host: FacetHost<PiRoamPrincipal>, services = { ...ma
 					}
 					return rows.filter((row) => accounts.has(row.account));
 				},
-				change: ({ remove, ...row }, ctx) =>
-					self.tx(async (tx) => {
+				change: async ({ remove, ...row }, ctx) => {
+					const binding = !remove && (await github?.(ctx));
+					const dedicated =
+						binding && binding.room !== "" && binding.room === row.room && binding.account === row.account;
+					return self.tx(async (tx) => {
 						const { account, session, room } = row;
 						const key = { account, session, room };
 						const old = await tx.get(table, key);
 						if ((old?.id ?? "") !== row.id) return false;
 						if (remove) tx.delete(table, key);
-						else if (old?.allowWake !== row.allowWake) tx.put(table, { ...row, id: randomUUID() });
+						else if (old?.allowWake !== row.allowWake)
+							tx.put(table, { ...row, id: dedicated ? `github:${randomUUID()}` : randomUUID() });
 						return true;
-					}, ctx),
+					}, ctx);
+				},
 			};
 		},
 		{ untraced: true },
@@ -173,11 +183,16 @@ export function serveGrants(host: FacetHost<PiRoamPrincipal>, services = { ...ma
 					} catch {
 						return view(q.account, ctx, "無法確認 Matrix 登入或聊天室成員身分，未授權。請重新整理聊天室。");
 					}
-					if (!(await target(q.session, ctx)))
+					const binding = await github?.(ctx);
+					const dedicated =
+						!!binding && !!binding.room && binding.room === q.room && binding.account === auth.account;
+					if (!(await target(q.session, ctx, dedicated)))
 						return view(
 							q.account,
 							ctx,
-							"請在工作階段的「共用」中開啟「私人」，確認未分享給其他人或 Agent，且未封存。",
+							dedicated
+								? "請確認此對話未封存，且只有擁有者能讀取。"
+								: "請在工作階段的「共用」中開啟「私人」，確認未分享給其他人或 Agent，且未封存。",
 						);
 					if ((await current(person, ctx)).account !== q.account) return unavailable;
 					const done = await db.change({ ...q, person, remove: false }, ctx);

@@ -1,9 +1,10 @@
+import type { GitHubBinding } from "./github-server.ts";
 import { RuleInfo } from "./agent-rules.ts";
 import { arr, evolve } from "@earendil-works/pi-roam/v1";
 import { Traffic } from "./flow.ts";
 import { activity, summarize, ruleInfo } from "./flow-summary.ts";
 import { trustedGrants } from "./trust-store.ts";
-import { trusted, virtual, expand, covers } from "./scope.ts";
+import { ownerOnlyGrant, trusted, virtual, expand, covers } from "./scope.ts";
 import {
 	allow,
 	query,
@@ -19,6 +20,7 @@ import {
 	str,
 	sleep,
 	type Context,
+	type Ctx,
 	type FacetHost,
 	type PiRoamPrincipal,
 	type Static,
@@ -94,7 +96,11 @@ function authorize(q: Queue, permits: Grant[], target: Static<typeof item>) {
 		throw forbidden("Matrix delivery unavailable");
 	return { d, grant };
 }
-export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = { access, grants: trustedGrants }) {
+export function serveSubscriptions(
+	host: FacetHost<PiRoamPrincipal>,
+	services = { access, grants: trustedGrants },
+	github?: GitHubBinding,
+) {
 	host.serve(Store, (_params, self) => {
 		const table = self.table(rows);
 		const signals = self.writable(activity());
@@ -118,9 +124,9 @@ export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = 
 								q.rules.some((r) => itemRow.rules.includes(r.id) && r.mode === "wake" && valid(r, permits)),
 						);
 						if (!d) return {};
-						if ((await agents.target(d.session, ctx, trusted(d.grant))) !== d.conversation)
+						if ((await agents.target(d.session, ctx, ownerOnlyGrant(d.grant))) !== d.conversation)
 							throw Error("Subscription paused");
-						await agents.wake(d.session, d.conversation, request, ctx, trusted(d.grant));
+						await agents.wake(d.session, d.conversation, request, ctx, ownerOnlyGrant(d.grant));
 						signals.set({ ...signals.value, sent: new Map(signals.value.sent).set(d.session, Date.now()) });
 						return {};
 					} catch {
@@ -162,10 +168,13 @@ export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = 
 			if (removed.size) await change(ctx, (q) => prune(q, (r) => !removed.has(r.id)));
 			const targets = new Map<string, string>();
 			for (const r of start.rules)
-				if (active.has(r.id) && !targets.has(r.session + trusted(r.grant)))
-					targets.set(r.session + trusted(r.grant), await agents.target(r.session, ctx, trusted(r.grant)));
+				if (active.has(r.id) && !targets.has(r.session + ownerOnlyGrant(r.grant)))
+					targets.set(
+						r.session + ownerOnlyGrant(r.grant),
+						await agents.target(r.session, ctx, ownerOnlyGrant(r.grant)),
+					);
 			const paused = start.rules
-				.filter((r) => targets.get(r.session + trusted(r.grant)) !== r.conversation)
+				.filter((r) => targets.get(r.session + ownerOnlyGrant(r.grant)) !== r.conversation)
 				.map((r) => r.id);
 			if (signals.value.failed || signals.value.paused.join() !== paused.join())
 				signals.set({ ...signals.value, paused, failed: false });
@@ -175,7 +184,7 @@ export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = 
 						(r) =>
 							r.account === stream.account &&
 							active.has(r.id) &&
-							targets.get(r.session + trusted(r.grant)) === r.conversation,
+							targets.get(r.session + ownerOnlyGrant(r.grant)) === r.conversation,
 					);
 					if (!rules.length) return;
 					const grant = permits.find((g) => g.id === rules[0].grant);
@@ -296,21 +305,27 @@ export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = 
 			const permissions = services.grants(self);
 			const agents = services.access(self);
 			const mine = (r: Rule | Delivery) => r.session === session && r.conversation === conversation;
-			async function current(ctx: Context) {
+			async function current(ctx: Ctx<PiRoamPrincipal>, discovery = false) {
 				if (conversation && (await agents.target(session, ctx)) === conversation)
 					return (await permissions.list(ctx, [session])).filter((g) => g.session === session);
 				if (!conversation || (await agents.target(session, ctx, true)) !== conversation)
 					throw forbidden("Use the main conversation of a private session");
 				const allowed = (await permissions.list(ctx, [session])).filter(
-					(g) => g.session === session && trusted(g.id),
+					(g) => g.session === session && ownerOnlyGrant(g.id),
 				);
-				if (!allowed.length) throw forbidden("Use the main conversation of a private session");
+				if (!allowed.length && !(discovery && (await github?.(ctx))?.room))
+					throw forbidden("Use the main conversation of a private session");
 				return allowed;
 			}
 			return {
 				sources: async (_, ctx) =>
 					JSON.stringify(
-						(await current(ctx)).map(({ id, room, label, allowWake }) => ({ grant: id, room, label, allowWake })),
+						(await current(ctx, true)).map(({ id, room, label, allowWake }) => ({
+							grant: id,
+							room,
+							label,
+							allowWake,
+						})),
 					),
 				subscribe: async (args, ctx) => {
 					const { room, mode = "wake" } = args;
@@ -388,12 +403,12 @@ export function serveSubscriptions(host: FacetHost<PiRoamPrincipal>, services = 
 								unavailable.push(parent);
 							}
 						}
-					await current(ctx);
+					authorize(await store.snapshot({}, ctx), await current(ctx), target);
 					await store.opened(target, ctx);
 					return JSON.stringify({ id, message, context, unavailable });
 				},
 				ack: async ({ id, outcome }, ctx) => {
-					await current(ctx);
+					authorize(await store.snapshot({}, ctx), await current(ctx), { session, conversation, id });
 					await store.ack({ session, conversation, id, outcome }, ctx);
 					return JSON.stringify({ digested: id, outcome });
 				},

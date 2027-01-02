@@ -2,6 +2,7 @@ import type { Trusted } from "./trust-store.ts";
 import type { Grant } from "./grants.ts";
 import { key, type Rule } from "./routing.ts";
 export const trusted = (id: string) => id.startsWith("trusted:");
+export const ownerOnlyGrant = (id: string) => trusted(id) || id.startsWith("github:");
 export function virtual(room: string) {
 	return room.startsWith("workspace:") || room.startsWith("dm:");
 }

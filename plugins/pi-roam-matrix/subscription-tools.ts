@@ -39,6 +39,8 @@ function matchingSources(sources: Source[], workspace: string | undefined, room:
 		const target = `${dm ? "dm" : "workspace"}:${workspace}`;
 		return scoped.filter((s) => s.room === target);
 	}
+	if (!workspace && room.trim().toLowerCase() === "github")
+		return scoped.filter((s) => s.grant.startsWith("github:") && s.room.startsWith("!"));
 	const matches = scoped.filter((s) => s.room.startsWith("!") && matchesRoom(room, s.room, s.label));
 	const trusted = new Set(matches.filter((s) => s.grant.startsWith("trusted:")).map((s) => s.room));
 	return matches.filter((s) => !trusted.has(s.room) || s.grant.startsWith("trusted:"));
@@ -106,7 +108,7 @@ export function subscriptionTools(main: () => string | undefined) {
 						Follow,
 						{
 							input: { filters, conversation },
-							why: "請確認聊天室與條件，允許此私人工作階段接收符合條件的訊息。",
+							why: "請確認聊天室與條件，允許此對話接收符合條件的訊息。",
 						},
 						context,
 					);

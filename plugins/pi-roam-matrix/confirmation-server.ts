@@ -1,3 +1,5 @@
+import type { GitHubBinding } from "./github-server.ts";
+import { ownerOnlyGrant } from "./scope.ts";
 import { forbidden, type FacetHost, type PiRoamPrincipal } from "@earendil-works/pi-roam/v1";
 import { admitOwner } from "@earendil-works/pi-roam/v1/server";
 import { access } from "./access.ts";
@@ -12,6 +14,7 @@ const stale = fail("聊天室或登入已變更，請重新整理後再確認。
 export function serveConfirmation(
 	host: FacetHost<PiRoamPrincipal>,
 	services = { ...matrixServices, access, syncRooms, post },
+	github?: GitHubBinding,
 ) {
 	host.serve(
 		Confirm,
@@ -25,10 +28,16 @@ export function serveConfirmation(
 			return {
 				follow: async ({ session, conversation, filters, user, label, invited }, ctx) => {
 					const { room, mode = "wake" } = filters;
-					const sameTarget = async () => !!conversation && (await target(session, ctx)) === conversation;
-					if (!(await sameTarget())) return fail("請在未分享的私人主對話中訂閱。");
 					const auth = await current(person, ctx);
 					if (auth.user !== user) return stale;
+					const source = await github?.(ctx);
+					const dedicated = !invited && !!room && source?.room === room && source.account === auth.account;
+					const sameTarget = async () =>
+						!!conversation && (await target(session, ctx, dedicated)) === conversation;
+					if (!(await sameTarget()))
+						return fail(
+							dedicated ? "只有擁有者能讀取的主對話才能訂閱 GitHub。" : "請在未分享的私人主對話中訂閱。",
+						);
 					const synced = await services.syncRooms(auth);
 					const joined = joinedRooms(synced).some((r) => r.id === room && r.name === label);
 					if (!joined) {
@@ -60,7 +69,12 @@ export function serveConfirmation(
 					const grant = existing ?? (await active());
 					if (!grant) return stale;
 					try {
-						if (!(await sameTarget()) || (await active())?.id !== grant.id) throw Error("changed");
+						if (
+							(dedicated && !ownerOnlyGrant(grant.id) && (await target(session, ctx)) !== conversation) ||
+							!(await sameTarget()) ||
+							(await active())?.id !== grant.id
+						)
+							throw Error("changed");
 						await queue.add({ rule: subscription(session, conversation, grant, filters), cursor: next }, ctx);
 						return { ok: true, status: "已訂閱" };
 					} catch {

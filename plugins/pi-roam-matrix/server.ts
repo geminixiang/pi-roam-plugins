@@ -1,4 +1,4 @@
-import { serveGitHub } from "./github-server.ts";
+import { serveGitHub, githubBinding } from "./github-server.ts";
 import { serveWorkspaceAccess } from "./workspace-access-server.ts";
 import { serveSlackLogin } from "./slack-login.ts";
 import { serveFlow } from "./flow-server.ts";
@@ -17,12 +17,12 @@ import { matrix } from "./plugin.ts";
 const state = matrix.thingValue(kind, "switches", switchesValue(names));
 export default defineFacet((host, self) => {
 	serveRequestTypes(self, [Follow]);
-	serveConfirmation(host);
+	serveConfirmation(host, undefined, githubBinding);
 	serveAccounts(host, serveSlackLogin(host));
 	serveWorkspaceAccess(host);
-	serveGrants(host);
+	serveGrants(host, undefined, githubBinding);
 	serveTrust(host);
-	serveSubscriptions(host);
+	serveSubscriptions(host, undefined, githubBinding);
 	serveFlow(host);
 	serveGitHub(host);
 	serveToolSwitches(host, kind, names, state);

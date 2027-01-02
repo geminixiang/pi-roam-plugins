@@ -1,5 +1,9 @@
 # Matrix Reader
 
+## [0.9.1]
+
+- Allow explicit per-session approval of the dedicated GitHub notification room in an owner-only main conversation even with Private off. Apply the same scope to delivery, wake, read and acknowledgement, independently of Slack trust. Other manual rooms still require Private.
+
 ## [0.9.0]
 
 - Add an opt-in GitHub source alongside Slack. Forward new participating notifications through a dedicated local Matrix room, with existing room grants, filters and agent delivery. Open the flow diagram after sign-in.
