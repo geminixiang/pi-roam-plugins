@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.7.0]
+
+- Start a global voice call from a new or existing chat. Address unshared agents by personal nickname, mascot or full title in the same call. Show routing and reply receipts and refuse ambiguous destinations. Keep the original voice contract and existing keys.
+
 ## [0.6.4]
 
 - Make Pi handoffs explicit in the voice instructions and display reply status. Support Gemini tool calls without provider IDs and let the owner forward reviewed speech when no tool was called.

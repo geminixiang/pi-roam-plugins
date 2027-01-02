@@ -41,7 +41,7 @@ it("exchanges SDP only at a Singapore workspace and never relays upstream errors
 async function fixture() {
 	const controller = new AbortController();
 	const sent: object[] = [];
-	const requests: string[][] = [];
+	const requests: Parameters<Call["relay"]>[] = [];
 	const captions: string[][] = [];
 	const failures: string[] = [];
 	const reply = Promise.withResolvers<string>();
@@ -57,7 +57,7 @@ async function fixture() {
 		caption: (...args) => captions.push(args),
 		relay: (...args) => {
 			requests.push(args);
-			return reply.promise;
+			return args[0] === "fast" ? Promise.resolve("快速回報") : reply.promise;
 		},
 		closed: () => assert.fail(),
 		fail: (message) => {
@@ -79,18 +79,18 @@ async function fixture() {
 		type: "session.update",
 		session: {
 			instructions,
-			tools: [{ type: "function", name: "relay" }],
+			tools: [{ type: "function", name: "relay", parameters: { required: ["target", "message"] } }],
 			turn_detection: { type: "semantic_vad_ec" },
 		},
 	});
 	emit("session.updated");
 	emit("session.updated");
 	assert.equal(ready, 1);
-	const tool = (id: string) =>
+	const tool = (id: string, target: unknown = "Pi") =>
 		emit("response.function_call_arguments.done", {
 			call_id: id,
 			name: "relay",
-			arguments: JSON.stringify({ message: "查進度，不要改檔。" }),
+			arguments: JSON.stringify({ message: "查進度，不要改檔。", target }),
 		});
 	return { emit, tool, requests, reply, sent, captions, failures, controller };
 }
@@ -113,13 +113,16 @@ it("keeps listening while waiting and resumes once with the full result after an
 		["user", "等一下"],
 		["assistant", "好的"],
 	]);
-	assert.deepEqual(requests, [["a", "查進度，不要改檔。"]]);
+	assert.deepEqual(requests, [["a", "查進度，不要改檔。", "Pi"]]);
 	assert.equal(sent.length, 0);
 	emit("response.done");
 	assert.deepEqual(sent, [
 		{ type: "conversation.item.create", item: { type: "function_call_output", call_id: "a", output } },
 		{ type: "response.create" },
 	]);
+	emit("response.created");
+	tool("feedback");
+	assert.equal(requests.length, 1);
 });
 
 it("does not delegate twice, leak rejections, or deliver results after hangup", async () => {
@@ -151,4 +154,44 @@ it("ignores partial tool arguments and never exposes a failed response", async (
 	emit("response.done", { response: { status: "failed", status_details: "private" } });
 	assert.deepEqual(requests, []);
 	assert.deepEqual(failures, ["Qwen voice response failed."]);
+});
+
+it("asks again on invalid or absent target without delivering", async () => {
+	const { emit, requests, sent } = await fixture();
+	for (const [i, target] of [undefined, false, " ", null].entries()) {
+		emit("input_audio_buffer.speech_started");
+		emit("response.created");
+		emit("response.function_call_arguments.done", {
+			name: "relay",
+			call_id: `bad-${i}`,
+			arguments: JSON.stringify({ message: "查進度", target }),
+		});
+		emit("response.done");
+		assert.match(JSON.stringify(sent.at(-2)), /重新詢問/);
+	}
+	assert.deepEqual(requests, []);
+});
+
+it("dispatches to a second spoken name before the first reply", async () => {
+	const { emit, tool, requests, sent, reply } = await fixture();
+	for (const [id, target] of [
+		["first", "阿橘"],
+		["fast", "House"],
+	]) {
+		emit("input_audio_buffer.speech_started");
+		emit("response.created");
+		tool(id, target);
+		emit("response.done");
+	}
+	await setImmediate();
+	assert.deepEqual(requests, [
+		["first", "查進度，不要改檔。", "阿橘"],
+		["fast", "查進度，不要改檔。", "House"],
+	]);
+	assert.match(JSON.stringify(sent.at(-2)), /快速回報/);
+	reply.resolve("慢速回報");
+	await setImmediate();
+	emit("response.created");
+	emit("response.done");
+	assert.match(JSON.stringify(sent.at(-2)), /慢速回報/);
 });

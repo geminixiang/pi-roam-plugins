@@ -1,40 +1,20 @@
 import { pcm } from "./pcm.ts";
 import { instructions } from "./prompt.ts";
+import { clarify, relayRequest, relayTool } from "./relay-tool.ts";
 import { socket } from "./socket.ts";
 import type { Connect } from "./types.ts";
 
-const tool = {
-	type: "function",
-	name: "relay",
-	description: "只在使用者明確要求時，將完整請求一次傳給當前 Pi Roam Agent。不得重送。",
-	parameters: {
-		type: "object",
-		properties: { message: { type: "string" } },
-		required: ["message"],
-		additionalProperties: false,
-	},
-};
 const session = {
 	instructions,
 	voice: "eve",
 	reasoning: { effort: "none" },
 	turn_detection: { type: "server_vad" },
-	tools: [tool],
+	tools: [relayTool],
 	audio: {
 		input: { format: { type: "audio/pcm", rate: 16000 }, transcription: { language_hint: "zh" } },
 		output: { format: { type: "audio/pcm", rate: 24000 } },
 	},
 };
-
-function request(event: Record<string, unknown>) {
-	if (event.name !== tool.name || typeof event.arguments !== "string") return;
-	try {
-		const { message } = JSON.parse(event.arguments);
-		if (typeof message === "string" && message.trim()) return message;
-	} catch {
-		return;
-	}
-}
 
 export function grok(audio = pcm, open = socket): Connect {
 	return async (call) => {
@@ -54,34 +34,40 @@ export function grok(audio = pcm, open = socket): Connect {
 		let interrupted = false;
 		let canRelay = false;
 		let resume = false;
-		let pending = 0;
+		let turn = { pending: 0, items: [] as object[], resume: false };
 		function flush() {
-			if (signal.aborted || busy || interrupted || pending || !results.length) return;
+			if (signal.aborted || busy || interrupted || !results.length) return;
 			for (const item of results.splice(0)) connection.send({ type: "conversation.item.create", item });
 			if (resume) {
 				resume = false;
+				busy = true;
 				connection.send({ type: "response.create" });
 			}
 		}
-		async function relay(id: string, message: string | undefined) {
-			pending++;
+		async function relay(id: string, request: ReturnType<typeof relayRequest>) {
+			const batch = turn;
+			batch.pending++;
 			let output;
 			try {
 				const allowed = canRelay;
 				if (allowed) {
-					resume = true;
+					batch.resume = true;
 					canRelay = false;
 				}
-				if (!message || !allowed) output = { error: "未轉交：請求無效或重複。請勿重試。" };
+				if (!request) output = { error: clarify };
+				else if (!allowed) output = { error: "未轉交：請求重複。請勿重試。" };
 				else {
-					output = { result: await call.relay(id, message) };
+					output = { result: await call.relay(id, request.message, request.target) };
 				}
 			} catch {
 				output = { error: "未能取得 Agent 回覆。請勿重試或宣稱已完成。" };
 			}
-			pending--;
+			batch.pending--;
 			if (signal.aborted) return;
-			results.push({ type: "function_call_output", call_id: id, output: JSON.stringify(output) });
+			batch.items.push({ type: "function_call_output", call_id: id, output: JSON.stringify(output) });
+			if (batch.pending) return;
+			results.push(...batch.items.splice(0));
+			resume ||= batch.resume;
 			flush();
 		}
 		const connection = open(
@@ -109,6 +95,7 @@ export function grok(audio = pcm, open = socket): Connect {
 						player.clear();
 						break;
 					case "response.created":
+						turn = { pending: 0, items: [], resume: false };
 						busy = true;
 						interrupted = false;
 						break;
@@ -124,7 +111,7 @@ export function grok(audio = pcm, open = socket): Connect {
 					case "response.function_call_arguments.done":
 						if (!interrupted && typeof id === "string" && id && !seen.has(id)) {
 							seen.add(id);
-							void relay(id, request(event)).catch(() => {
+							void relay(id, relayRequest(event)).catch(() => {
 								if (!signal.aborted) call.fail("Grok voice relay failed.");
 							});
 						}

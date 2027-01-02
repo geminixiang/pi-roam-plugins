@@ -57,13 +57,13 @@ export function begin(connect: Connect, events: Events) {
 				signal.throwIfAborted();
 				return events.authorize(offer);
 			},
-			async relay(id, message) {
+			async relay(id, message, target) {
 				if (!ready || signal.aborted || !id || !message.trim() || seen.has(id))
 					throw Error("Not a new voice request.");
 				seen.add(id);
 				events.pending(++pending);
 				try {
-					const answer = await events.relay(crypto.randomUUID(), message);
+					const answer = await events.relay(crypto.randomUUID(), message, target);
 					signal.throwIfAborted();
 					return answer;
 				} finally {

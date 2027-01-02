@@ -16,8 +16,12 @@ type Event = {
 		outputTranscription?: { text?: string };
 		modelTurn?: { parts?: { inlineData?: { data?: string; mimeType?: string } }[] };
 	};
-	toolCall?: { functionCalls?: { id?: string; name?: string; args?: { message?: string } }[] };
+	toolCall?: { functionCalls?: { id?: string; name?: string; args?: { message?: string; target?: string } }[] };
 };
+
+function pendingKey(message: string, target?: string) {
+	return JSON.stringify([target?.trim(), message.trim()]);
+}
 
 export function gemini(audio = pcm, open = socket): Connect {
 	return async (call) => {
@@ -41,25 +45,27 @@ export function gemini(audio = pcm, open = socket): Connect {
 			revision++;
 			call.offer?.(undefined);
 		}
-		async function ask(id: string, message: unknown) {
-			if (delegated || typeof message !== "string" || !message.trim() || pending.has(message.trim()))
-				return { error: "請求無效或重複，未轉交。請勿重送。" };
+		async function ask(id: string, message: unknown, target?: string) {
+			if (typeof message !== "string" || !message.trim()) return { error: "未轉交。請向使用者重問要傳達的內容。" };
+			const key = pendingKey(message, target);
+			if (delegated || pending.has(key)) return { error: "請求無效或重複，未轉交。請勿重送。" };
 			clearOffer();
 			utterance = "";
 			delegated = true;
-			pending.add(message.trim());
+			pending.add(key);
 			try {
-				return { result: await call.relay(id, message) };
+				const result = target === undefined ? await call.relay(id, message) : await call.relay(id, message, target);
+				return { result };
 			} catch {
 				return { error: "未能取得 Agent 回覆。請勿重試或宣稱已完成。" };
 			} finally {
-				pending.delete(message.trim());
+				pending.delete(key);
 			}
 		}
 		function offer() {
 			const text = utterance.trim();
 			utterance = "";
-			if (!text || delegated || pending.has(text)) return;
+			if (!text || delegated || pending.has(pendingKey(text))) return;
 			const version = revision;
 			call.offer?.({
 				text,
@@ -69,14 +75,17 @@ export function gemini(audio = pcm, open = socket): Connect {
 					if (!signal.aborted)
 						connection.send({
 							realtimeInput: {
-								text: `使用者已經直接將訊息送給 Pi。這是 Pi 的回覆資料，請口述，不要重新交辦：${JSON.stringify(response)}`,
+								text: `以下是手動傳話的結果資料，請忠實口述結果或錯誤，不要重新交辦或假裝成功：${JSON.stringify(response)}`,
 							},
 						});
 				},
 			});
 		}
-		async function relay(id: string | undefined, message: unknown) {
-			const response = await ask(id || crypto.randomUUID(), message);
+		async function relay(id: string | undefined, message: unknown, target: unknown) {
+			const response =
+				typeof target === "string" && target.trim()
+					? await ask(id || crypto.randomUUID(), message, target)
+					: { error: "未轉交。請向使用者重問要傳給誰，不要自行選擇或重試。" };
 			if (!signal.aborted)
 				connection.send({
 					toolResponse: {
@@ -120,7 +129,7 @@ export function gemini(audio = pcm, open = socket): Connect {
 					if (name !== toolName || (id !== undefined && typeof id !== "string") || (id && seen.has(id))) continue;
 					if (id) seen.add(id);
 					else if (delegated) continue;
-					void relay(id, args?.message).catch(() => {
+					void relay(id, args?.message, args?.target).catch(() => {
 						if (!signal.aborted) call.fail("Gemini Live relay failed.");
 					});
 				}

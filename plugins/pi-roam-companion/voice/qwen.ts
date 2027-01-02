@@ -1,37 +1,17 @@
 import { instructions } from "./prompt.ts";
+import { clarify, relayRequest, relayTool } from "./relay-tool.ts";
 import { rtc } from "./rtc.ts";
 import type { Connect } from "./types.ts";
 import type { Send } from "./wire.ts";
 
-const tool = {
-	type: "function",
-	name: "relay",
-	description: "只在使用者明確要求時，將完整請求一次傳給當前 Pi Roam Agent。不得重送。",
-	parameters: {
-		type: "object",
-		properties: { message: { type: "string" } },
-		required: ["message"],
-		additionalProperties: false,
-	},
-};
 const session = {
 	instructions,
 	modalities: ["text", "audio"],
 	audio: { output: { voice: "Tina" } },
 	turn_detection: { type: "semantic_vad_ec" },
 	input_audio_transcription: { model: "qwen3-asr-flash-realtime" },
-	tools: [tool],
+	tools: [relayTool],
 };
-
-function request(event: Record<string, unknown>) {
-	if (event.name !== tool.name || typeof event.arguments !== "string") return;
-	try {
-		const { message } = JSON.parse(event.arguments);
-		if (typeof message === "string" && message.trim()) return message;
-	} catch {
-		return;
-	}
-}
 
 export function qwen(open = rtc): Connect {
 	return async (call) => {
@@ -57,16 +37,18 @@ export function qwen(open = rtc): Connect {
 		function flush() {
 			if (!send || interrupted || responding || !results.length) return;
 			responding = true;
+			delegated = true;
 			for (const item of results.splice(0)) send({ type: "conversation.item.create", item });
 			send({ type: "response.create" });
 		}
 
-		async function relay(id: string, message: string | undefined) {
-			let output = "未轉交：請求無效或重複。請勿重試。";
-			if (message && !delegated) {
-				delegated = true;
+		async function relay(id: string, request: ReturnType<typeof relayRequest>) {
+			let output = request ? "未轉交：請求重複。請勿重試。" : clarify;
+			const allowed = !delegated;
+			delegated = true;
+			if (request && allowed) {
 				try {
-					output = await call.relay(id, message);
+					output = await call.relay(id, request.message, request.target);
 				} catch {
 					output = "未能取得 Agent 回覆。不要重試或宣稱已完成。";
 				}
@@ -107,7 +89,7 @@ export function qwen(open = rtc): Connect {
 				case "response.function_call_arguments.done":
 					if (!interrupted && typeof id === "string" && id && !seen.has(id)) {
 						seen.add(id);
-						void relay(id, request(event)).catch(() => {
+						void relay(id, relayRequest(event)).catch(() => {
 							if (!signal.aborted) call.fail("Qwen voice relay failed.");
 						});
 					}

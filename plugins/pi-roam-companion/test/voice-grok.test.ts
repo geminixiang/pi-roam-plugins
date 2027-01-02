@@ -33,7 +33,7 @@ function fixture() {
 	const failures: string[] = [];
 	const captions: string[] = [];
 	const playback: string[] = [];
-	const requests: string[][] = [];
+	const requests: Parameters<Call["relay"]>[] = [];
 	const result = Promise.withResolvers<string>();
 	let ready = 0;
 	const call: Call = {
@@ -52,9 +52,9 @@ function fixture() {
 			controller.abort();
 		},
 		caption: (who, delta) => captions.push(`${who}:${delta}`),
-		relay: (id, text) => {
-			requests.push([id, text]);
-			return result.promise;
+		relay: (...args) => {
+			requests.push(args);
+			return args[0] === "fast" ? Promise.resolve("快速回報") : result.promise;
 		},
 	};
 	let mic!: (chunk: string) => void;
@@ -90,7 +90,11 @@ function fixture() {
 		event: (type: string, fields: object = {}) => receive({ type, ...fields }),
 	};
 }
-const tool = { call_id: "one", name: "relay", arguments: JSON.stringify({ message: "先不要部署，請確認狀態。" }) };
+const tool = {
+	call_id: "one",
+	name: "relay",
+	arguments: JSON.stringify({ message: "先不要部署，請確認狀態。", target: "狐狸" }),
+};
 const invoke = "response.function_call_arguments.done";
 
 it("mic starts after session.updated, captions are deltas and VAD clears stale playback", async () => {
@@ -102,6 +106,7 @@ it("mic starts after session.updated, captions are deltas and VAD clears stale p
 		type: "session.update",
 		session: {
 			instructions,
+			tools: [{ type: "function", name: "relay", parameters: { required: ["target", "message"] } }],
 			reasoning: { effort: "none" },
 			turn_detection: { type: "server_vad" },
 			audio: { input: { transcription: { language_hint: "zh" } } },
@@ -132,7 +137,7 @@ it("relay once per user turn, keep streaming while waiting, continue after all t
 	f.event(invoke, { ...tool, call_id: "two" });
 	f.event("response.done");
 	f.mic();
-	assert.deepEqual(f.requests, [["one", "先不要部署，請確認狀態。"]]);
+	assert.deepEqual(f.requests, [["one", "先不要部署，請確認狀態。", "狐狸"]]);
 	assert.equal(f.sent.length, 2);
 	f.event("input_audio_buffer.speech_started");
 	const answer = "結果".repeat(5000);
@@ -198,4 +203,41 @@ it("no tool until a user turn; malformed tools and agent follow-up calls cannot 
 	f.event(invoke, { ...tool, call_id: "three" });
 	f.event("response.done");
 	assert.deepEqual(f.requests, []);
+});
+
+it("requires a spoken target or an explicit routing marker, never silently defaults", async () => {
+	const f = fixture();
+	await f.start();
+	f.event("session.updated");
+	for (const [i, target] of [undefined, 42, " ", null].entries()) {
+		f.event("input_audio_buffer.speech_started");
+		f.event("response.created");
+		f.event(invoke, { ...tool, call_id: `bad-${i}`, arguments: JSON.stringify({ message: "查進度", target }) });
+		f.event("response.done");
+		assert.match(JSON.stringify(f.sent.at(-2)), /重新詢問/);
+	}
+	assert.deepEqual(f.requests, []);
+});
+
+it("a later recipient can answer while an earlier relay is pending", async () => {
+	const f = fixture();
+	await f.start();
+	f.event("session.updated");
+	for (const event of [
+		tool,
+		{ ...tool, call_id: "fast", arguments: JSON.stringify({ message: "確認即可", target: "last" }) },
+	]) {
+		f.event("input_audio_buffer.speech_started");
+		f.event("response.created");
+		f.event(invoke, event);
+		f.event("response.done");
+	}
+	await setImmediate();
+	assert.deepEqual(f.requests.at(-1), ["fast", "確認即可", "last"]);
+	assert.match(JSON.stringify(f.sent.at(-2)), /快速回報/);
+	f.result.resolve("慢速回報");
+	await setImmediate();
+	f.event("response.created");
+	f.event("response.done");
+	assert.match(JSON.stringify(f.sent.at(-2)), /慢速回報/);
 });

@@ -19,8 +19,13 @@ import {
 } from "@earendil-works/pi-roam/v1/testing";
 import type { CommitChange, ConversationId, EntryId, SubmissionId } from "@earendil-works/pi-roam/v1/worker";
 import { isolatedReply } from "../voice/relay-worker.ts";
-import { Voice } from "../voice/contract.ts";
+import { Voice, VoiceHub } from "../voice/contract.ts";
+import { unavailable } from "../voice/prompt.ts";
 import { VoiceTurn } from "../voice/relay-contract.ts";
+
+it("keeps the released session-scoped Voice v1 contract", () => {
+	assert.deepEqual([Voice.version, Voice.fingerprint], [1, "71ce1b5761a621e0"]);
+});
 
 it("withholds merged answers even when the other input was a background notification", () => {
 	const conversationId = 1 as ConversationId;
@@ -61,6 +66,15 @@ it("relays only this voice submission's final answer in the owner's unshared mai
 	try {
 		const me = await owner(server, context);
 		const parent = await server.host.root(async (ctx) => (await ctx.get(Things, {})).pi({}, ctx), context);
+		const client = await server.client(me, context);
+		await t.test("opens the owner hub before any conversation exists", async () => {
+			await client.root(async (ctx) => {
+				const hub = await ctx.get(VoiceHub, {});
+				assert.deepEqual(await hub.status({}, ctx), []);
+				await assert.rejects(hub.save({ vendor: "qwen", key: "mock", workspace: "!" }, ctx));
+				await assert.rejects(hub.authorize({ vendor: "qwen", offer: "" }, ctx));
+			}, context);
+		});
 		const provider = await testModelProvider(
 			server,
 			{
@@ -75,26 +89,29 @@ it("relays only this voice submission's final answer in the owner's unshared mai
 			},
 			context,
 		);
-		const session = await server.host.root(async (ctx) => {
-			const { workspace } = await makeWorkspace(
-				await ctx.get(Things, {}),
-				SessionWorkspace,
-				{
-					workspace: parent,
-					name: "Voice",
-					input: { model: { provider, model: ids.model("faux-1"), thinking: "off" } },
-					by: { kind: "person", person: me.person },
-				},
-				ctx,
-			);
-			return sessionOf(workspace);
-		}, context);
-		const client = await server.client(me, context);
+		const makeSession = (name: string, modelProvider: typeof provider, shared: boolean) =>
+			server.host.root(async (ctx) => {
+				const { workspace } = await makeWorkspace(
+					await ctx.get(Things, {}),
+					SessionWorkspace,
+					{
+						workspace: parent,
+						name,
+						input: { shared, model: { provider: modelProvider, model: ids.model("faux-1"), thinking: "off" } },
+						by: { kind: "person", person: me.person },
+					},
+					ctx,
+				);
+				return sessionOf(workspace);
+			}, context);
+		const session = await makeSession("Voice", provider, true);
 		await client.root(async (ctx) => {
 			const voice = await ctx.get(Voice, { session });
+			const hub = await ctx.get(VoiceHub, {});
 			const move = withTicks(await ctx.get(Workspace, { workspace: parent }), "move")!;
 			await move.archiveWorkspace({ workspace: session, archived: true }, ctx);
 			await assert.rejects(voice.relay({ requestId: "archived", message: "Archived" }, ctx));
+			await assert.rejects(hub.relay({ session, requestId: "archived-hub", message: "Archived" }, ctx));
 			await move.archiveWorkspace({ workspace: session, archived: false }, ctx);
 		}, context);
 		await server.host.root(async (ctx) => {
@@ -116,11 +133,37 @@ it("relays only this voice submission's final answer in the owner's unshared mai
 			assert.equal(await ask("one", "Question one"), "Answer one.");
 			assert.doesNotMatch(await ask("one", "Question one"), /Answer|Background|internal/);
 			assert.equal(await ask("two", "Question two"), "Answer two.");
+			const hub = await ctx.get(VoiceHub, {});
+			await t.test("routes by session and deduplicates across hub and legacy calls", async () => {
+				const second = await makeSession(
+					"Second",
+					await testModelProvider(
+						server,
+						{
+							workspace: parent,
+							by: me,
+							name: "Second model",
+							script: ["Second session.", "Next turn."],
+						},
+						context,
+					),
+					false,
+				);
+				const turn = { requestId: "one", message: "Question one" };
+				assert.equal(await hub.relay({ session, ...turn }, ctx), unavailable);
+				assert.equal(await hub.relay({ session: second, ...turn }, ctx), "Second session.");
+				assert.equal(await hub.relay({ session: second, ...turn }, ctx), unavailable);
+				const legacy = await ctx.get(Voice, { session: second });
+				assert.equal(await legacy.relay(turn, ctx), unavailable);
+				assert.equal(await legacy.relay({ requestId: "two", message: "Next" }, ctx), "Next turn.");
+			});
 			const other = await person(server, { name: "Other", in: [session], role: "viewer" }, context);
 			await assert.rejects(ask("shared", "No external relay"));
+			await assert.rejects(hub.relay({ session, requestId: "shared-hub", message: "Shared" }, ctx));
 			const visitor = await server.client(other, context);
 			await visitor.root(async (remote) => {
 				await assert.rejects(remote.get(Voice, { session }));
+				await assert.rejects(remote.get(VoiceHub, {}));
 			}, context);
 			const share = withTicks(await ctx.get(Workspace, { workspace: session }), "share")!;
 			const party = { kind: "person", person: other.person } as const;
@@ -128,6 +171,7 @@ it("relays only this voice submission's final answer in the owner's unshared mai
 			const access = await ctx.get(SessionAccess, { session, callerKey: callerKey(me) });
 			await share.setRole({ party, role: "viewer", thing: access.answer.value!.agentThing }, ctx);
 			await assert.rejects(ask("transcript", "Shared transcript"));
+			await assert.rejects(hub.relay({ session, requestId: "transcript-hub", message: "Shared transcript" }, ctx));
 		}, context);
 		assert.deepEqual(server.errors, []);
 	} finally {

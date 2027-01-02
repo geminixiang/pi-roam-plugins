@@ -39,7 +39,18 @@ it("constrains a single-use Gemini Live token on the server and never returns up
 	assert.deepEqual(setup.inputAudioTranscription, {});
 	assert.deepEqual(setup.outputAudioTranscription, {});
 	assert.partialDeepStrictEqual(setup.tools, [
-		{ functionDeclarations: [{ name: "ask_pi_roam_agent", behavior: "NON_BLOCKING" }] },
+		{
+			functionDeclarations: [
+				{
+					name: "ask_pi_roam_agent",
+					behavior: "NON_BLOCKING",
+					parameters: {
+						required: ["target", "message"],
+						properties: { target: { type: "STRING" }, message: { type: "STRING" } },
+					},
+				},
+			],
+		},
 	]);
 	while (responses.length)
 		await assert.rejects(authorize("private", "", ""), { message: "Gemini Live authorization failed." });
@@ -52,7 +63,7 @@ async function fixture() {
 	const send = (payload: object) => {
 		sent.push(payload);
 	};
-	const requests: string[][] = [];
+	const requests: Parameters<Call["relay"]>[] = [];
 	const heard: string[] = [];
 	let mic!: (data: string) => void;
 	let receive!: (event: Record<string, unknown>) => void;
@@ -74,8 +85,8 @@ async function fixture() {
 			heard.push(message);
 			controller.abort();
 		},
-		relay: (id, message) => {
-			requests.push([id, message]);
+		relay: (...args) => {
+			requests.push(args);
 			return result.promise;
 		},
 	};
@@ -96,8 +107,8 @@ async function fixture() {
 			return { send };
 		},
 	)(call);
-	const relay = (id: string, message: unknown) =>
-		receive({ toolCall: { functionCalls: [{ id, name: "ask_pi_roam_agent", args: { message } }] } });
+	const relay = (id: string, message: unknown, target: unknown = "Pi") =>
+		receive({ toolCall: { functionCalls: [{ id, name: "ask_pi_roam_agent", args: { message, target } }] } });
 	return { controller, result, sent, requests, heard, mic, receive, relay, offered: () => offer };
 }
 
@@ -112,7 +123,7 @@ it("waits for setupComplete, keeps audio flowing while the agent works, and spea
 	f.relay("first", text);
 	f.relay("first", text);
 	f.relay("repeat", text);
-	assert.deepEqual(f.requests, [["first", text]]);
+	assert.deepEqual(f.requests, [["first", text, "Pi"]]);
 	f.mic("mic");
 	assert.deepEqual(f.sent.at(-1), { realtimeInput: { audio: { data: "mic", mimeType: "audio/pcm;rate=16000" } } });
 	const modelTurn = { parts: [{ inlineData: { mimeType: "audio/pcm;rate=24000", data: "abc" } }] };
@@ -138,7 +149,7 @@ it("refuses malformed requests and returns a generic tool error without dropping
 	f.relay("first", "確認");
 	f.result.reject(new Error("private"));
 	await setImmediate();
-	assert.deepEqual(f.requests, [["first", "確認"]]);
+	assert.deepEqual(f.requests, [["first", "確認", "Pi"]]);
 	assert.doesNotMatch(JSON.stringify(f.sent), /private/);
 	assert.partialDeepStrictEqual(f.sent.at(-1), {
 		toolResponse: { functionResponses: [{ id: "first", scheduling: "WHEN_IDLE" }] },
@@ -164,7 +175,9 @@ it("sanitizes server failures and suppresses late relay replies and microphone f
 it("relays an unnumbered tool call once and preserves the absence of a provider ID", async () => {
 	const f = await fixture();
 	f.receive({ setupComplete: {} });
-	const command = { toolCall: { functionCalls: [{ name: toolName, args: { message: "請幫我問 Pi" } }] } };
+	const command = {
+		toolCall: { functionCalls: [{ name: toolName, args: { message: "請幫我問 Pi", target: "Pi" } }] },
+	};
 	f.receive(command);
 	f.receive(command);
 	assert.equal(f.requests.length, 1);
@@ -196,6 +209,7 @@ it("lets the owner pass reviewed speech when the model did not delegate, with no
 	f.relay("late", "問 Pi，不要部署");
 	assert.equal(f.requests.length, 1);
 	assert.equal(f.requests[0][1], offer.text);
+	assert.equal(f.requests[0].length, 2);
 	assert.equal(f.offered(), undefined);
 	f.result.resolve("Agent report");
 	await sent;
@@ -211,6 +225,43 @@ it("does not let a late tap on a preview duplicate an automatic handoff", async 
 	await offer.send();
 	assert.equal(f.requests.length, 1);
 	assert.equal(f.offered(), undefined);
+	f.result.resolve("ok");
+	await setImmediate();
+});
+
+it("requires an explicit tool target and asks for clarification instead of guessing", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	for (const args of [
+		{ message: "確認" },
+		{ message: "確認", target: "" },
+		{ message: "確認", target: "  " },
+		{ message: "確認", target: 42 },
+	]) {
+		f.receive({ toolCall: { functionCalls: [{ name: toolName, args }] } });
+		assert.match(JSON.stringify(f.sent.at(-1)), /重問要傳給誰/);
+	}
+	assert.deepEqual(f.requests, []);
+});
+
+it("keeps the spoken recipient and allows the same question to another agent on a new utterance while waiting", async () => {
+	const f = await fixture();
+	f.receive({ setupComplete: {} });
+	const message = "進度如何？不要部署。";
+	const speak = (text: string) => f.receive({ serverContent: { inputTranscription: { text } } });
+	speak("問狐狸進度，不要部署");
+	f.relay("one", message, "狐狸");
+	f.relay("extra", message, "小熊");
+	speak("同樣也問 House");
+	f.relay("duplicate", message, "狐狸");
+	f.relay("two", message, "House");
+	speak("再請他確認");
+	f.relay("three", "請再確認。", "last");
+	assert.deepEqual(f.requests, [
+		["one", message, "狐狸"],
+		["two", message, "House"],
+		["three", "請再確認。", "last"],
+	]);
 	f.result.resolve("ok");
 	await setImmediate();
 });

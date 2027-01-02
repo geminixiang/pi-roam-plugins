@@ -14,7 +14,7 @@ export type Call = {
 	authorize: (offer: string) => Promise<string>;
 	ready: () => void;
 	caption: (speaker: "user" | "assistant", delta: string) => void;
-	relay: (id: string, message: string) => Promise<string>;
+	relay: (id: string, message: string, target?: string) => Promise<string>;
 	fail: (message: string) => void;
 	closed: (info: Disconnect) => void;
 };

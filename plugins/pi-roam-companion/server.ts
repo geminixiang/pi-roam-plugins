@@ -1,12 +1,12 @@
 import { defineFacet } from "@earendil-works/pi-roam/v1";
 import { Http, serveMarks, serveSelections } from "@earendil-works/pi-roam/v1/server";
-import { Avatar, ChosenSessions } from "./contract.ts";
+import { Avatar, ChosenSessions, Nickname, VoiceSessions } from "./contract.ts";
 import { pcmPath, pcmSource } from "./voice/pcm.ts";
 import { serveVoice } from "./voice/server.ts";
 
 export default defineFacet((host, self) => {
-	serveMarks(host, [Avatar]);
-	serveSelections(host, [ChosenSessions]);
+	serveMarks(host, [Avatar, Nickname]);
+	serveSelections(host, [ChosenSessions, VoiceSessions]);
 	serveVoice(host);
 	self.contribute(Http, {
 		scripts: [pcmPath],

@@ -194,3 +194,15 @@
 		background: var(--semantic-color-background-fill-ghost-neutral-hover);
 	}
 }
+.nickname {
+	display: grid;
+	gap: 8px;
+	width: min(100%, 320px);
+	text-align: start;
+}
+.nicknameActions {
+	display: flex;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: 6px;
+}

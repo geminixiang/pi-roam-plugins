@@ -11,13 +11,14 @@ import {
 	useMe,
 	useMessages,
 	useSheet,
-	useWorkspace,
 	pageHold,
 } from "@earendil-works/pi-roam/v1/web";
 import { useSessionAgent } from "@earendil-works/pi-roam/v1/web/sessions";
 import { composerPart, type ComposerButtonProps } from "@earendil-works/pi-roam/v1/web/transcript";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
-import { Voice } from "./contract.ts";
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import { VoiceHub } from "./contract.ts";
+import { useRecipients } from "./use-recipients.ts";
+import { resolve, spokenAddress, type Address } from "./recipients.ts";
 import { voiceMessages } from "./messages.ts";
 import { Panel, type PanelProps } from "./panel.tsx";
 import { unavailable } from "./prompt.ts";
@@ -31,24 +32,24 @@ import { connect as qwen } from "./qwen.ts";
 const providers = { gemini, openai, grok, qwen };
 const main = ["main"] as const;
 const none = [] as const;
-const info = ["info"] as const;
+
 const sheetId = "geminixiang.companion.voice";
 export function registerVoice(self: FacetSelf) {
-	let show: ((session: SessionId) => void) | undefined;
+	let show: ((session: SessionId | null) => void) | undefined;
 	composerPart(self, {
 		slot: "controls",
 		part: companionPlugin.id("voice"),
 		component: function VoiceButton({ where }: ComposerButtonProps) {
 			const me = useMe();
 			const { session, conversation } = where;
-			return me?.kind === "person" && me.owner && session ? (
-				<MainButton session={session} conversation={conversation} open={() => show?.(session)} />
-			) : null;
+			if (me?.kind !== "person" || !me.owner) return null;
+			if (!session) return <Wave open={() => show?.(null)} />;
+			return <MainButton session={session} conversation={conversation} open={() => show?.(session)} />;
 		},
 	});
 	pageHold(self, function VoiceHost() {
 		const me = useMe();
-		const [session, select] = useState<SessionId>();
+		const [session, select] = useState<SessionId | null>();
 		const sheet = useSheet();
 		const callRef = useRef<ReturnType<typeof begin>>(undefined);
 		useEffect(() => {
@@ -64,9 +65,9 @@ export function registerVoice(self: FacetSelf) {
 				show = undefined;
 			};
 		}, [sheet]);
-		return me?.kind === "person" && me.owner && session ? (
+		return me?.kind === "person" && me.owner && session !== undefined ? (
 			<VoiceSession
-				key={session}
+				key={session ?? "global"}
 				session={session}
 				callRef={callRef}
 				visible={sheet.isOpen(sheetId)}
@@ -87,8 +88,11 @@ function MainButton({
 	open: () => void;
 }) {
 	const agent = useSessionAgent(session, main);
-	const { t } = useMessages(voiceMessages);
 	if (!conversation || agent.kind !== "ready" || agent.held.data.main !== conversation) return null;
+	return <Wave open={open} />;
+}
+function Wave({ open }: { open: () => void }) {
+	const { t } = useMessages(voiceMessages);
 	return (
 		<IconButton hierarchy="tertiary" data-voice-open="" title={t("title")} aria-label={t("title")} onClick={open}>
 			<svg
@@ -114,17 +118,22 @@ function VoiceSession({
 	open,
 	dismiss,
 }: {
-	session: SessionId;
+	session: SessionId | null;
 	callRef: React.RefObject<ReturnType<typeof begin> | undefined>;
 	visible: boolean;
 	close: () => void;
 	open: () => void;
 	dismiss: () => void;
 }) {
-	const place = useWorkspace(session, info);
 	const { t } = useMessages(voiceMessages);
-	const name = place.kind === "ready" ? place.held.data.info.name : t("title");
-	const held = useHeld(Voice, { session }, none);
+	const directory = useRecipients();
+	const directoryRef = useRef(directory);
+	useLayoutEffect(() => {
+		directoryRef.current = directory;
+	}, [directory]);
+	const first = session ? directory?.identities.get(session) : undefined;
+	const name = first?.nickname || first?.name || t("global");
+	const held = useHeld(VoiceHub, {}, none);
 	const rpc = held.kind === "ready" ? held.held.plain : undefined;
 	const action = useAction(rpc);
 	const [vendor, pick] = useState<Vendor>("gemini");
@@ -187,7 +196,7 @@ function VoiceSession({
 				}}
 			/>
 		) : null;
-	const title = `${t("title")} · ${name}`;
+	const title = first ? `${t("title")} · ${t("defaultAgent", name)}` : t("global");
 	if (!rpc || !configured)
 		return (
 			<SheetFrame title={title} onClose={close}>
@@ -208,6 +217,7 @@ function VoiceSession({
 		if (callRef.current) return;
 		setError("");
 		setStatus("connecting");
+		let last: Address | undefined;
 		callRef.current = begin(providers[vendor], {
 			ready: () => setStatus("active"),
 			fail: end,
@@ -224,17 +234,32 @@ function VoiceSession({
 					throw Error(result.kind === "failed" ? result.error : "Voice authorization interrupted.");
 				return result.value;
 			},
-			async relay(requestId, message) {
+			async relay(requestId, message, target) {
 				const source = callRef.current;
+				const address = resolve(directoryRef.current, session ?? undefined, last, target ?? spokenAddress(message));
+				if (typeof address === "string") {
+					last = undefined;
+					const notice = t(address);
+					setDelivery(notice);
+					return notice;
+				}
+				last = address;
 				setDelivery("");
-				const result = await action.overlap((ctx) => rpc.relay({ requestId, message }, ctx));
-				if (result.kind !== "done") {
-					if (source === callRef.current) setDelivery(t("relayFailed"));
+				captions.note(t("sending", address.label));
+				const result = await action.overlap((ctx) =>
+					rpc.relay({ session: address.session, requestId, message }, ctx),
+				);
+				if (source !== callRef.current) throw Error("Call ended.");
+				if (result.kind !== "done" || result.value === unavailable) {
+					if (last === address) last = undefined;
+					setDelivery(t("relayFailed"));
+					captions.note(t("noReply", address.label));
 					throw Error("Agent unavailable.");
 				}
-				if (source === callRef.current)
-					setDelivery(t(result.value === unavailable ? "relayFailed" : "relayAnswered"));
-				return result.value;
+				const receipt = t("relayAnswered", address.label);
+				setDelivery(receipt);
+				captions.note(receipt);
+				return JSON.stringify({ from: address.spoken, reply: result.value });
 			},
 		});
 	};

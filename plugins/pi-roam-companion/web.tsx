@@ -1,6 +1,6 @@
 import { registerVoice } from "./voice/button.tsx";
 import { voiceMessages } from "./voice/messages.ts";
-import { Button } from "@earendil-works/elanor-react";
+import { Button, Field, Input } from "@earendil-works/elanor-react";
 import { defineFacet, Translations, type WorkspaceId } from "@earendil-works/pi-roam/v1";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import {
@@ -17,7 +17,7 @@ import { markOf, reasonOf } from "@earendil-works/pi-roam/v1/web/sessions";
 import { useEffect, useState } from "react";
 import { Avatar } from "./avatar.tsx";
 import { useChoices, type Picked } from "./choices.ts";
-import { avatars } from "./contract.ts";
+import { avatars, nicknameOf, reservedNickname, validNickname } from "./contract.ts";
 import { companionPlugin } from "./plugin.ts";
 import { useLiveMotion } from "./live.ts";
 import type { Motion } from "./motion.ts";
@@ -25,7 +25,7 @@ import { messages } from "./messages.ts";
 import { Portrait, useMotion } from "./portrait.tsx";
 import { useCompanionAnchors } from "./rail.ts";
 import styles from "./companion.module.css";
-type Target = { id: WorkspaceId; name: string };
+type Target = { id: WorkspaceId; name: string; nickname: string };
 const sheetName = "geminixiang.companion.avatar";
 export default defineFacet((_host, self) => {
 	let show: ((target: Target) => void) | undefined;
@@ -39,12 +39,14 @@ export default defineFacet((_host, self) => {
 			appliesTo: (row) =>
 				row.kind === "workspace" && row.workspaceKind === SessionWorkspace.name && row.presence.kind === "present",
 			run: async (row) => {
-				if (row.kind === "workspace") requestAnimationFrame(() => show?.({ id: row.workspace, name: row.name }));
+				if (row.kind !== "workspace" || row.presence.kind !== "present") return;
+				const nickname = nicknameOf(row.presence.marks);
+				requestAnimationFrame(() => show?.({ id: row.workspace, name: row.name, nickname }));
 			},
 		},
 	]);
 	pageHold(self, function Companion() {
-		const { picks, ready, save } = useChoices();
+		const { picks, ready, save, saveNickname } = useChoices();
 		const sheet = useSheet();
 		const motion = useMotion();
 		const [target, setTarget] = useState<Target>();
@@ -95,6 +97,8 @@ export default defineFacet((_host, self) => {
 						root={chats.find((c) => c.id === target.id)?.root}
 						motion={motion}
 						name={target.name}
+						nickname={target.nickname}
+						saveNickname={(name) => saveNickname(target.id, name)}
 						choice={picks.get(target.id)}
 						ready={ready}
 						close={() => sheet.close()}
@@ -152,6 +156,8 @@ function Profile({
 	root,
 	motion,
 	name,
+	nickname,
+	saveNickname,
 	choice,
 	ready,
 	close,
@@ -160,6 +166,8 @@ function Profile({
 	root?: HTMLElement;
 	motion: ReturnType<typeof useMotion>;
 	name: string;
+	nickname: string;
+	saveNickname: (name: string | null) => Promise<void>;
 	choice: Picked | undefined;
 	ready: boolean;
 	close: () => void;
@@ -169,19 +177,18 @@ function Profile({
 	const Frame = useNarrowViewport() ? SettingsDetailSheet : SheetFrame;
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
+	const [draft, setDraft] = useState(nickname);
+	const dirty = draft.trim() !== nickname;
+	const invalid = dirty && draft !== "" && !validNickname(draft);
 	const active = choice?.avatar;
 	const row = choice?.row;
 	const status = row ? markOf(row) : undefined;
-	async function commit(value: string | null) {
+	async function commit(change: () => Promise<void>) {
 		if (busy || !ready) return;
-		if (value === active) {
-			close();
-			return;
-		}
 		setBusy(true);
 		setError("");
 		try {
-			await save(value);
+			await change();
 			close();
 		} catch (e) {
 			setError(String(e));
@@ -206,6 +213,49 @@ function Profile({
 					<strong>{row?.name ?? name}</strong>
 				</div>
 				{row && status === "failed" && <div className={styles.details}>{reasonOf(row)}</div>}
+				<form
+					className={styles.nickname}
+					onSubmit={(event) => {
+						event.preventDefault();
+						if (dirty && validNickname(draft)) void commit(() => saveNickname(draft));
+					}}
+				>
+					<Field.Root>
+						<Field.Label>{t("nickname")}</Field.Label>
+						<Input
+							data-companion-nickname=""
+							autoComplete="off"
+							disabled={busy || !ready}
+							value={draft}
+							onValueChange={setDraft}
+							aria-invalid={invalid}
+						/>
+						<Field.Description>{t("nicknameHint")}</Field.Description>
+					</Field.Root>
+					{invalid && (
+						<div role="alert">{t(reservedNickname(draft) ? "nicknameReserved" : "nicknameInvalid")}</div>
+					)}
+					<div className={styles.nicknameActions}>
+						{nickname && (
+							<Button
+								type="button"
+								hierarchy="tertiary"
+								data-companion-nickname-clear=""
+								disabled={busy || !ready}
+								onClick={() => commit(() => saveNickname(null))}
+							>
+								{t("nicknameClear")}
+							</Button>
+						)}
+						<Button
+							type="submit"
+							data-companion-nickname-save=""
+							disabled={busy || !ready || !dirty || !draft || invalid}
+						>
+							{t("nicknameSave")}
+						</Button>
+					</div>
+				</form>
 				<div className={styles.options}>
 					{avatars.map((kind) => (
 						<button
@@ -214,8 +264,8 @@ function Profile({
 							aria-label={t(kind)}
 							title={t(kind)}
 							aria-pressed={active === kind}
-							disabled={busy || !ready}
-							onClick={() => commit(kind)}
+							disabled={busy || !ready || dirty}
+							onClick={() => (active === kind ? close() : commit(() => save(kind)))}
 						>
 							<Avatar kind={kind} size={38} />
 						</button>
@@ -234,7 +284,11 @@ function Profile({
 						{t(motion.reduced ? "reduced" : "motion")}
 					</label>
 					{choice && (
-						<Button hierarchy="tertiary" disabled={busy || !ready} onClick={() => commit(null)}>
+						<Button
+							hierarchy="tertiary"
+							disabled={busy || !ready || dirty}
+							onClick={() => commit(() => save(null))}
+						>
 							{t("remove")}
 						</Button>
 					)}
@@ -268,7 +322,7 @@ function CompanionButton({
 			data-companion-avatar={rail ? avatar : undefined}
 			data-status={status}
 			aria-label={`${t("open", row.name)} · ${t(status)}`}
-			onClick={() => open({ id, name: row.name })}
+			onClick={() => open({ id, name: row.name, nickname: nicknameOf(row.marks) })}
 		>
 			{animate && (!rail || status !== "sleep") ? (
 				<Portrait kind={avatar} motion={status} rail={rail} />
